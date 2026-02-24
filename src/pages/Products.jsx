@@ -1,0 +1,247 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Edit, Trash2, Search, Copy } from 'lucide-react';
+import { Button } from '../components/common/Button';
+import { Input } from '../components/common/Input';
+import { Select } from '../components/common/Select';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/common/Table';
+import { Card } from '../components/common/Card';
+import { ConfirmModal } from '../components/common/ConfirmModal';
+import api from '../utils/api';
+import { apiEndpoints } from '../config/api';
+import toast from 'react-hot-toast';
+
+export const Products = () => {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [catalogues, setCatalogues] = useState([]);
+  const [filterCatalogue, setFilterCatalogue] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [deleteModal, setDeleteModal] = useState({ isOpen: false, product: null });
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    fetchCatalogues();
+    fetchProducts();
+  }, []);
+
+  const fetchCatalogues = async () => {
+    try {
+      const response = await api.get(apiEndpoints.catalogue.list, { params: { limit: 100 } });
+      const res = response.data;
+      const list = Array.isArray(res) ? res : (res?.data ?? []);
+      setCatalogues(list);
+    } catch (error) {
+      console.error('Error fetching catalogues:', error);
+    }
+  };
+
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+      const response = await api.get(apiEndpoints.products.list);
+      const data = response.data;
+      const productsArray = Array.isArray(data) ? data : (data?.data || data?.products || []);
+      setProducts(productsArray);
+    } catch (error) {
+      console.error('Error fetching products:', error);
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await api.delete(apiEndpoints.products.delete(deleteModal.product.id));
+      toast.success('Product deleted successfully');
+      setDeleteModal({ isOpen: false, product: null });
+      fetchProducts();
+    } catch (error) {
+      console.error('Error deleting product:', error);
+      toast.error(error.response?.data?.message || 'Failed to delete product');
+    }
+  };
+
+  const handleDuplicate = async (product) => {
+    try {
+      await api.post(apiEndpoints.products.duplicate(product.id));
+      toast.success('Product duplicated');
+      fetchProducts();
+    } catch (error) {
+      console.error('Error duplicating product:', error);
+      toast.error(error.response?.data?.message || 'Failed to duplicate product');
+    }
+  };
+
+  const filteredProducts = (Array.isArray(products) ? products : []).filter((product) => {
+    const matchesSearch =
+      !searchTerm ||
+      product.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      product.sku?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCatalogue =
+      filterCatalogue === 'all' || product.catalogueId === filterCatalogue;
+    const matchesStatus =
+      filterStatus === 'all' || product.status === filterStatus;
+    return matchesSearch && matchesCatalogue && matchesStatus;
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Products</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">Manage your product catalog</p>
+        </div>
+        <Button onClick={() => navigate('/products/new')}>
+          <Plus className="w-4 h-4" />
+          Add Product
+        </Button>
+      </div>
+
+      <Card>
+        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Input
+              placeholder="Search by name or SKU..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="w-[160px]">
+              <Select
+                value={filterCatalogue}
+                onChange={(e) => setFilterCatalogue(e.target.value)}
+              >
+                <option value="all">All catalogues</option>
+                {catalogues.map((cat) => (
+                  <option key={cat.id} value={cat.id}>{cat.title}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="w-[140px]">
+              <Select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+              >
+                <option value="all">All status</option>
+                <option value="PUBLISHED">Published</option>
+                <option value="DRAFT">Draft</option>
+              </Select>
+            </div>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-8 text-center text-gray-500">Loading...</div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Image</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>SKU</TableHead>
+                <TableHead>Catalogue</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredProducts.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan="7" className="text-center py-8 text-gray-500">
+                    No products found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredProducts.map((product) => (
+                  <TableRow key={product.id}>
+                    <TableCell>
+                      {product.images?.[0]?.url ? (
+                        <img
+                          src={product.images[0].url}
+                          alt={product.name}
+                          className="w-16 h-16 object-cover rounded"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 bg-gray-200 dark:bg-gray-700 rounded flex items-center justify-center">
+                          <span className="text-xs text-gray-400">No image</span>
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-medium">{product.name}</TableCell>
+                    <TableCell>{product.sku}</TableCell>
+                    <TableCell>
+                      <span className="text-sm text-gray-600 dark:text-gray-400">
+                        {product.catalogue?.title || '—'}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      {Number(product.price).toFixed(2)} {Number(product.discount) > 0 && (
+                        <span className="text-red-600 line-through text-sm ml-2">
+                          {((Number(product.price) * 100) / (100 - Number(product.discount))).toFixed(2)}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <span
+                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          product.status === 'PUBLISHED'
+                            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                            : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
+                        }`}
+                      >
+                        {product.status}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => navigate(`/products/${product.id}`)}
+                          title="Edit"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDuplicate(product)}
+                          title="Duplicate"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeleteModal({ isOpen: true, product })}
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4 text-red-600" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+
+      <ConfirmModal
+        isOpen={deleteModal.isOpen}
+        onClose={() => setDeleteModal({ isOpen: false, product: null })}
+        onConfirm={handleDelete}
+        title="Delete Product"
+        message={`Are you sure you want to delete "${deleteModal.product?.name}"? This action cannot be undone.`}
+      />
+    </div>
+  );
+};

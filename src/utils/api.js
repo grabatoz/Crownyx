@@ -1,0 +1,321 @@
+import axios from 'axios';
+import { API_URL } from '../config/api';
+import { apiEndpoints } from '../config/api';
+import toast from 'react-hot-toast';
+import { mockApi } from './mockApi';
+
+// Enable mock mode by default for demo (set VITE_USE_MOCK=false to disable)
+// For Netlify deployment without backend, mock mode is enabled by default
+// Mock mode is ON if: VITE_USE_MOCK is not explicitly 'false' OR VITE_API_URL is not set
+const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false' || !import.meta.env.VITE_API_URL;
+
+if (USE_MOCK) {
+  console.log('🎭 Mock API Mode: Active - All data resets on page refresh');
+  console.log('📝 Demo Login: admin@crown-excel.com / password123');
+}
+
+// Create axios instance
+const axiosInstance = axios.create({
+  baseURL: API_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  withCredentials: true,
+});
+
+// Request interceptor to add auth token
+axiosInstance.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    // Only set Authorization header if token exists and is not 'undefined' or 'null' string
+    if (token && token !== 'undefined' && token !== 'null' && token.trim() !== '') {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor for error handling
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+      toast.error('Session expired. Please login again.');
+    } else if (error.response?.status >= 500) {
+      toast.error('Server error. Please try again later.');
+    } else if (error.response?.data?.message) {
+      toast.error(error.response.data.message);
+    } else {
+      toast.error('An error occurred. Please try again.');
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Helper to extract path from URL
+const getPath = (url) => {
+  if (url.startsWith('http')) {
+    // Full URL - extract path after /api/v1
+    const match = url.match(/\/api\/v1(\/.*)$/);
+    return match ? match[1] : url;
+  }
+  return url;
+};
+
+// Mock API wrapper
+const createMockApi = () => {
+  let mockCarouselSlides = [];
+
+  return {
+    get: async (url, config) => {
+      const path = getPath(url);
+
+      try {
+        // Carousel (CMS list)
+        if (path === apiEndpoints.carousel.list) {
+          return { data: [...mockCarouselSlides] };
+        }
+
+        // Products
+        if (path === apiEndpoints.products.list) {
+          return mockApi.getProducts();
+        }
+        if (path.startsWith('/products/') && !path.includes('/category/')) {
+          const id = path.split('/products/')[1];
+          return mockApi.getProduct(id);
+        }
+        
+        // Categories
+        if (path === apiEndpoints.categories.list) {
+          return mockApi.getCategories();
+        }
+        if (path.startsWith('/categories/') && path !== apiEndpoints.categories.reorder) {
+          const id = path.split('/categories/')[1];
+          return mockApi.getCategory(id);
+        }
+        
+        // Reviews
+        if (path === apiEndpoints.reviews.list) {
+          return mockApi.getReviews();
+        }
+        if (path === apiEndpoints.reviews.pending) {
+          return mockApi.getPendingReviews();
+        }
+        
+        // Media
+        if (path === apiEndpoints.media.list) {
+          return mockApi.getMedia();
+        }
+        
+        // Featured
+        if (path === apiEndpoints.featured.get) {
+          return mockApi.getFeatured();
+        }
+        
+        // Settings
+        if (path === apiEndpoints.settings.get) {
+          return mockApi.getSettings();
+        }
+        
+        // Translations
+        if (path === apiEndpoints.translations.list) {
+          return mockApi.getTranslations();
+        }
+        if (path === apiEndpoints.translations.export) {
+          return mockApi.exportTranslations();
+        }
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      
+      return axiosInstance.get(url, config);
+    },
+    
+    post: async (url, data, config) => {
+      const path = getPath(url);
+      
+      try {
+        // Auth endpoints
+        if (path === apiEndpoints.auth.login) {
+          return mockApi.login(data.email, data.password);
+        }
+        if (path === apiEndpoints.auth.logout) {
+          return mockApi.logout();
+        }
+        if (path === apiEndpoints.auth.forgotPassword) {
+          return mockApi.forgotPassword(data.email);
+        }
+        
+        // Products
+        if (path === apiEndpoints.products.create) {
+          return mockApi.createProduct(data);
+        }
+        
+        // Categories
+        if (path === apiEndpoints.categories.create) {
+          return mockApi.createCategory(data);
+        }
+        
+        // Media upload
+        if (path === apiEndpoints.media.upload) {
+          return mockApi.uploadMedia(data);
+        }
+
+        // Carousel create
+        if (path === apiEndpoints.carousel.create) {
+          const slide = {
+            id: 'mock-slide-' + Date.now(),
+            ...data,
+            displayOrder: data.displayOrder ?? mockCarouselSlides.length,
+            isActive: data.isActive ?? true,
+          };
+          mockCarouselSlides.push(slide);
+          mockCarouselSlides.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+          return { data: slide };
+        }
+
+        // Translations
+        if (path === apiEndpoints.translations.create) {
+          return mockApi.createTranslation(data);
+        }
+        if (path === apiEndpoints.translations.import) {
+          return mockApi.importTranslations(data);
+        }
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      
+      return axiosInstance.post(url, data, config);
+    },
+    
+    put: async (url, data, config) => {
+      const path = getPath(url);
+      
+      try {
+        // Products
+        if (path.startsWith('/products/')) {
+          const id = path.split('/products/')[1];
+          return mockApi.updateProduct(id, data);
+        }
+        
+        // Categories
+        if (path.startsWith('/categories/') && path !== apiEndpoints.categories.reorder) {
+          const id = path.split('/categories/')[1];
+          return mockApi.updateCategory(id, data);
+        }
+        if (path === apiEndpoints.categories.reorder) {
+          return mockApi.reorderCategories(data);
+        }
+        
+        // Reviews
+        if (path.includes('/reviews/') && path.includes('/approve')) {
+          const id = path.split('/reviews/')[1].split('/approve')[0];
+          return mockApi.approveReview(id);
+        }
+        if (path.includes('/reviews/') && path.includes('/reject')) {
+          const id = path.split('/reviews/')[1].split('/reject')[0];
+          return mockApi.rejectReview(id);
+        }
+        
+        // Featured
+        if (path === apiEndpoints.featured.update) {
+          return mockApi.updateFeatured(data);
+        }
+        
+        // Settings
+        if (path === apiEndpoints.settings.update) {
+          return mockApi.updateSettings(data);
+        }
+        
+        // Translations
+        if (path.startsWith('/translations/')) {
+          const id = path.split('/translations/')[1];
+          return mockApi.updateTranslation(id, data);
+        }
+
+        // Carousel update
+        if (path.startsWith('/carousel/slides/') && !path.endsWith('/reorder')) {
+          const id = path.replace('/carousel/slides/', '');
+          const idx = mockCarouselSlides.findIndex((s) => s.id === id);
+          if (idx >= 0) {
+            mockCarouselSlides[idx] = { ...mockCarouselSlides[idx], ...data };
+            return { data: mockCarouselSlides[idx] };
+          }
+        }
+      } catch (error) {
+        return Promise.reject(error);
+      }
+
+      return axiosInstance.put(url, data, config);
+    },
+
+    patch: async (url, data, config) => {
+      const path = getPath(url);
+      try {
+        if (path.startsWith('/carousel/slides/') && !path.endsWith('/reorder')) {
+          const id = path.replace('/carousel/slides/', '');
+          const idx = mockCarouselSlides.findIndex((s) => s.id === id);
+          if (idx >= 0) {
+            mockCarouselSlides[idx] = { ...mockCarouselSlides[idx], ...data };
+            return { data: mockCarouselSlides[idx] };
+          }
+        }
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return axiosInstance.patch(url, data, config);
+    },
+    
+    delete: async (url, config) => {
+      const path = getPath(url);
+      
+      try {
+        // Products
+        if (path.startsWith('/products/')) {
+          const id = path.split('/products/')[1];
+          return mockApi.deleteProduct(id);
+        }
+        
+        // Categories
+        if (path.startsWith('/categories/')) {
+          const id = path.split('/categories/')[1];
+          return mockApi.deleteCategory(id);
+        }
+        
+        // Reviews
+        if (path.startsWith('/reviews/')) {
+          const id = path.split('/reviews/')[1];
+          return mockApi.deleteReview(id);
+        }
+        
+        // Media
+        if (path.startsWith('/media/')) {
+          const id = path.split('/media/')[1];
+          return mockApi.deleteMedia(id);
+        }
+
+        // Carousel delete
+        if (path.startsWith('/carousel/slides/')) {
+          const id = path.replace('/carousel/slides/', '');
+          mockCarouselSlides = mockCarouselSlides.filter((s) => s.id !== id);
+          return { data: { message: 'Carousel slide deleted' } };
+        }
+      } catch (error) {
+        return Promise.reject(error);
+      }
+
+      return axiosInstance.delete(url, config);
+    },
+  };
+};
+
+// Export the appropriate API instance
+const api = USE_MOCK ? createMockApi() : axiosInstance;
+
+export default api;

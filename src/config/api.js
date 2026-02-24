@@ -1,0 +1,88 @@
+export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1';
+
+export const apiEndpoints = {
+  auth: {
+    login: '/auth/login',
+    logout: '/auth/logout',
+    refresh: '/auth/refresh',
+    forgotPassword: '/auth/forgot-password',
+  },
+  products: {
+    list: '/products/admin',
+    detail: (id) => `/products/admin/${id}`,
+    create: '/products',
+    update: (id) => `/products/${id}`,
+    delete: (id) => `/products/${id}`,
+    duplicate: (id) => `/products/${id}/duplicate`,
+    byCategory: (categoryId) => `/products/category/${categoryId}`,
+    public: '/products',
+    publicDetail: (id) => `/products/${id}`,
+  },
+  categories: {
+    list: '/categories',
+    detail: (id) => `/categories/${id}`,
+    create: '/categories',
+    update: (id) => `/categories/${id}`,
+    delete: (id) => `/categories/${id}`,
+    reorder: '/categories/reorder',
+  },
+  featured: {
+    get: '/featured',
+    update: '/featured',
+  },
+  settings: {
+    get: '/settings',
+    update: '/settings',
+    branding: '/settings/branding',
+  },
+  translations: {
+    list: '/translations',
+    create: '/translations',
+    update: (id) => `/translations/${id}`,
+    import: '/translations/import',
+    export: '/translations/export',
+  },
+  media: {
+    list: '/media',
+    upload: '/media/upload',
+    delete: (id) => `/media/${id}`,
+  },
+  reviews: {
+    list: '/reviews',
+    pending: '/reviews/pending',
+    detail: (id) => `/reviews/${id}`,
+    create: '/reviews',
+    update: (id) => `/reviews/${id}`,
+    approve: (id) => `/reviews/${id}/approve`,
+    reject: (id) => `/reviews/${id}/reject`,
+    delete: (id) => `/reviews/${id}`,
+  },
+  carousel: {
+    list: '/carousel',
+    slides: '/carousel/slides',
+    create: '/carousel/slides',
+    update: (id) => `/carousel/slides/${id}`,
+    delete: (id) => `/carousel/slides/${id}`,
+    reorder: '/carousel/slides/reorder',
+  },
+  activity: {
+    list: '/activity',
+  },
+  users: {
+    list: '/users',
+    detail: (id) => `/users/${id}`,
+    create: '/users',
+    update: (id) => `/users/${id}`,
+    delete: (id) => `/users/${id}`,
+  },
+  catalogue: {
+    list: '/catalogue',
+    detail: (id) => `/catalogue/${id}`,
+    create: '/catalogue',
+    update: (id) => `/catalogue/${id}`,
+    delete: (id) => `/catalogue/${id}`,
+    reorder: '/catalogue/reorder',
+    public: '/catalogue/public',
+    publicDetail: (id) => `/catalogue/public/${id}`,
+  },
+};
