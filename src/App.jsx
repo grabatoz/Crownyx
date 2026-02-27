@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -6,13 +7,20 @@ import { Layout } from './components/layout/Layout';
 import { Login } from './pages/Login';
 import { ResetPassword } from './pages/ResetPassword';
 import { Dashboard } from './pages/Dashboard';
-import { Products } from './pages/Products';
-import { ProductForm } from './pages/ProductForm';
-import { Reviews } from './pages/Reviews';
-import { Carousel } from './pages/Carousel';
-import { Catalogue } from './pages/Catalogue';
-import { Branding } from './pages/Branding';
-import { Users } from './pages/Users';
+
+const Products = lazy(() => import('./pages/Products').then((m) => ({ default: m.Products })));
+const ProductForm = lazy(() => import('./pages/ProductForm').then((m) => ({ default: m.ProductForm })));
+const Reviews = lazy(() => import('./pages/Reviews').then((m) => ({ default: m.Reviews })));
+const Carousel = lazy(() => import('./pages/Carousel').then((m) => ({ default: m.Carousel })));
+const Catalogue = lazy(() => import('./pages/Catalogue').then((m) => ({ default: m.Catalogue })));
+const Branding = lazy(() => import('./pages/Branding').then((m) => ({ default: m.Branding })));
+const Users = lazy(() => import('./pages/Users').then((m) => ({ default: m.Users })));
+
+const PageFallback = () => (
+  <div className="flex items-center justify-center min-h-[200px]">
+    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500" />
+  </div>
+);
 
 function App() {
   return (
@@ -37,7 +45,9 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <Products />
+                    <Suspense fallback={<PageFallback />}>
+                      <Products />
+                    </Suspense>
                   </Layout>
                 </ProtectedRoute>
               }
@@ -47,7 +57,9 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <ProductForm />
+                    <Suspense fallback={<PageFallback />}>
+                      <ProductForm />
+                    </Suspense>
                   </Layout>
                 </ProtectedRoute>
               }
@@ -57,7 +69,9 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <ProductForm />
+                    <Suspense fallback={<PageFallback />}>
+                      <ProductForm />
+                    </Suspense>
                   </Layout>
                 </ProtectedRoute>
               }
@@ -67,7 +81,9 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <Carousel />
+                    <Suspense fallback={<PageFallback />}>
+                      <Carousel />
+                    </Suspense>
                   </Layout>
                 </ProtectedRoute>
               }
@@ -77,7 +93,9 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <Catalogue />
+                    <Suspense fallback={<PageFallback />}>
+                      <Catalogue />
+                    </Suspense>
                   </Layout>
                 </ProtectedRoute>
               }
@@ -87,7 +105,9 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <Reviews />
+                    <Suspense fallback={<PageFallback />}>
+                      <Reviews />
+                    </Suspense>
                   </Layout>
                 </ProtectedRoute>
               }
@@ -97,7 +117,9 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <Users />
+                    <Suspense fallback={<PageFallback />}>
+                      <Users />
+                    </Suspense>
                   </Layout>
                 </ProtectedRoute>
               }
@@ -107,7 +129,9 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <Branding />
+                    <Suspense fallback={<PageFallback />}>
+                      <Branding />
+                    </Suspense>
                   </Layout>
                 </ProtectedRoute>
               }
