@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Plus, Edit, Trash2, Upload, Image as ImageIcon, Video, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Edit, Trash2, Upload, Image as ImageIcon, Video, Search, ChevronLeft, ChevronRight, FileSpreadsheet } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { Input } from '../components/common/Input';
@@ -10,6 +10,8 @@ import { ConfirmModal } from '../components/common/ConfirmModal';
 import api from '../utils/api';
 import { apiEndpoints, API_URL } from '../config/api';
 import toast from 'react-hot-toast';
+import { parseExcelFile, mapRowsToCatalogue } from '../utils/excelParser';
+import { deleteMediaOnRemove } from '../utils/mediaUtils';
 
 const getMediaFullUrl = (path) => {
   if (!path) return '';
@@ -29,8 +31,8 @@ const emptyItem = () => ({
   description: '',
   descriptionAr: '',
   coverImage: '',
+  coverImageId: null,
   mediaType: 'image',
-  ctaLink: '',
   displayOrder: 0,
   isActive: true,
 });
@@ -52,6 +54,14 @@ export const Catalogue = () => {
   const [paginationMeta, setPaginationMeta] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
   const [fieldErrors, setFieldErrors] = useState({});
   const pageSize = 10;
+
+  // Bulk upload state
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
+  const [bulkFile, setBulkFile] = useState(null);
+  const [bulkPayloads, setBulkPayloads] = useState([]);
+  const [bulkImporting, setBulkImporting] = useState(false);
+  const [bulkResult, setBulkResult] = useState(null);
+  const bulkInputRef = useRef(null);
 
   const fetchItems = async (params = {}) => {
     try {
@@ -133,8 +143,8 @@ export const Catalogue = () => {
       description: item.description || '',
       descriptionAr: item.descriptionAr || '',
       coverImage: item.coverImage || '',
+      coverImageId: item.coverImageId || null,
       mediaType: item.mediaType || 'image',
-      ctaLink: item.ctaLink || '',
       displayOrder: item.displayOrder ?? 0,
       isActive: item.isActive ?? true,
     });
@@ -145,7 +155,6 @@ export const Catalogue = () => {
     const errors = {};
     if (!formData.title?.trim()) errors.title = 'Title is required.';
     if (!formData.coverImage?.trim()) errors.coverImage = 'Media is required. Upload an image, GIF, or video.';
-    if (!formData.ctaLink?.trim()) errors.ctaLink = 'CTA Link is required.';
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -162,7 +171,6 @@ export const Catalogue = () => {
         descriptionAr: formData.descriptionAr?.trim() || undefined,
         coverImage: formData.coverImage.trim(),
         mediaType: formData.mediaType,
-        ctaLink: formData.ctaLink.trim(),
         displayOrder: Number(formData.displayOrder) || 0,
         isActive: formData.isActive,
       };
@@ -203,11 +211,15 @@ export const Catalogue = () => {
       const res = await api.post(apiEndpoints.media.upload, formDataUpload, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      const url = res.data?.url ?? res.data?.mediaUrl ?? '';
+      const data = res.data?.data ?? res.data;
+      const item = Array.isArray(data) ? data[0] : data;
+      const id = item?.id ?? null;
+      const url = item?.url ?? res.data?.url ?? res.data?.mediaUrl ?? '';
       const fullUrl = getMediaFullUrl(url);
       setFormData((prev) => ({
         ...prev,
         coverImage: fullUrl,
+        coverImageId: id,
         mediaType: isVideo ? 'video' : 'image',
       }));
       setFieldErrors((prev) => ({ ...prev, coverImage: undefined }));
@@ -233,6 +245,86 @@ export const Catalogue = () => {
     }
   };
 
+  const openBulkUpload = () => {
+    setBulkFile(null);
+    setBulkPayloads([]);
+    setBulkResult(null);
+    setBulkUploadOpen(true);
+  };
+
+  const handleBulkFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const name = (file.name || '').toLowerCase();
+    if (!name.endsWith('.xlsx') && !name.endsWith('.xls')) {
+      toast.error('Please upload an Excel file (.xlsx or .xls)');
+      return;
+    }
+    try {
+      setBulkFile(file);
+      setBulkResult(null);
+      const { headers, rows } = await parseExcelFile(file);
+      if (!rows.length) {
+        toast.error('No data rows found in the file');
+        setBulkPayloads([]);
+        return;
+      }
+      const { payloads } = mapRowsToCatalogue(rows, headers);
+      setBulkPayloads(payloads);
+      toast.success(`Parsed ${rows.length} row(s). Review and click Import.`);
+    } catch (err) {
+      console.error('Excel parse error:', err);
+      toast.error('Failed to parse Excel file');
+      setBulkFile(null);
+      setBulkPayloads([]);
+    }
+  };
+
+  const handleBulkImport = async () => {
+    const toCreate = bulkPayloads.filter(
+      (p) => (p.title?.trim()) && (p.coverImage?.trim())
+    );
+    if (toCreate.length === 0) {
+      toast.error('No valid rows to import. Each row needs Title and Cover Image URL.');
+      return;
+    }
+    setBulkImporting(true);
+    setBulkResult(null);
+    let created = 0;
+    const errors = [];
+    try {
+      for (let i = 0; i < toCreate.length; i++) {
+        const payload = {
+          title: toCreate[i].title.trim(),
+          titleAr: toCreate[i].titleAr || undefined,
+          description: toCreate[i].description || undefined,
+          descriptionAr: toCreate[i].descriptionAr || undefined,
+          coverImage: toCreate[i].coverImage.trim(),
+          mediaType: toCreate[i].mediaType || 'image',
+          displayOrder: Number(toCreate[i].displayOrder) || 0,
+          isActive: toCreate[i].isActive !== false,
+        };
+        try {
+          await api.post(apiEndpoints.catalogue.create, payload);
+          created++;
+        } catch (err) {
+          errors.push({ row: i + 2, message: err.response?.data?.message || err.message || 'Failed' });
+        }
+      }
+      setBulkResult({ created, failed: errors.length, errors });
+      if (created > 0) {
+        toast.success(`Imported ${created} catalogue item(s).`);
+        refetch();
+      }
+      if (errors.length > 0) {
+        toast.error(`${errors.length} row(s) failed. See details below.`);
+      }
+    } finally {
+      setBulkImporting(false);
+    }
+  };
+
   const displayItems = Array.isArray(items) ? items : [];
   const { total, page: metaPage, limit: metaLimit, totalPages } = paginationMeta;
   const startItem = total === 0 ? 0 : (metaPage - 1) * metaLimit + 1;
@@ -247,10 +339,16 @@ export const Catalogue = () => {
             Manage catalogue collections. Products belong to a catalogue item.
           </p>
         </div>
-        <Button onClick={openAdd} className="w-full sm:w-auto">
-          <Plus className="w-4 h-4" />
-          Add Catalogue Item
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={openBulkUpload} className="w-full sm:w-auto">
+            <FileSpreadsheet className="w-4 h-4" />
+            Bulk upload (Excel)
+          </Button>
+          <Button onClick={openAdd} className="w-full sm:w-auto">
+            <Plus className="w-4 h-4" />
+            Add Catalogue Item
+          </Button>
+        </div>
       </div>
 
       <Card className="p-0 overflow-hidden shadow-sm border border-gray-200 dark:border-gray-700">
@@ -422,7 +520,7 @@ export const Catalogue = () => {
       >
         <form onSubmit={handleSubmit} className="space-y-6">
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">
-            <span className="text-red-600 dark:text-red-400 font-medium">*</span> Required: Title, Media (image/GIF/video), CTA Link. All other fields are optional.
+            <span className="text-red-600 dark:text-red-400 font-medium">*</span> Required: Title, Media (image/GIF/video). All other fields are optional.
           </p>
           <div className="space-y-4">
             <Input
@@ -496,35 +594,38 @@ export const Catalogue = () => {
               aria-invalid={!!fieldErrors.coverImage}
             />
             {formData.coverImage && (
-              <div className="mt-2 rounded overflow-hidden bg-gray-100 dark:bg-gray-700 max-w-xs">
-                {formData.mediaType === 'video' ? (
-                  <video
-                    src={getMediaFullUrl(formData.coverImage)}
-                    className="w-full h-24 object-cover"
-                    muted
-                    playsInline
-                  />
-                ) : (
-                  <img
-                    src={getMediaFullUrl(formData.coverImage)}
-                    alt="Media preview"
-                    className="w-full h-24 object-cover"
-                  />
-                )}
+              <div className="mt-2 flex items-start gap-2">
+                <div className="rounded overflow-hidden bg-gray-100 dark:bg-gray-700 max-w-xs flex-1">
+                  {formData.mediaType === 'video' ? (
+                    <video
+                      src={getMediaFullUrl(formData.coverImage)}
+                      className="w-full h-24 object-cover"
+                      muted
+                      playsInline
+                    />
+                  ) : (
+                    <img
+                      src={getMediaFullUrl(formData.coverImage)}
+                      alt="Media preview"
+                      className="w-full h-24 object-cover"
+                    />
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-red-600 shrink-0"
+                  onClick={async () => {
+                    await deleteMediaOnRemove(formData.coverImageId ? { id: formData.coverImageId, url: formData.coverImage } : formData.coverImage);
+                    setFormData((prev) => ({ ...prev, coverImage: '', coverImageId: null }));
+                    setFieldErrors((prev) => ({ ...prev, coverImage: undefined }));
+                  }}
+                >
+                  Remove
+                </Button>
               </div>
             )}
-          </div>
-
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
-            <Input
-              label="CTA Link (required)"
-              value={formData.ctaLink}
-              onChange={(e) => { setFormData({ ...formData, ctaLink: e.target.value }); setFieldErrors((prev) => ({ ...prev, ctaLink: undefined })); }}
-              placeholder="e.g. /products/category or https://..."
-              required
-              error={fieldErrors.ctaLink}
-              aria-invalid={!!fieldErrors.ctaLink}
-            />
           </div>
 
           <Input
@@ -568,6 +669,92 @@ export const Catalogue = () => {
         confirmText="Delete"
         variant="danger"
       />
+
+      <Modal
+        isOpen={bulkUploadOpen}
+        onClose={() => setBulkUploadOpen(false)}
+        title="Bulk upload catalogue (Excel)"
+        size="xl"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Upload an Excel file (.xlsx or .xls). First row = headers. Supported columns: <strong>Title</strong>, Title (Arabic), Description, Description (Arabic), Cover Image URL, Media Type, Display Order, Active.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              ref={bulkInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleBulkFileChange}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => bulkInputRef.current?.click()}
+            >
+              <Upload className="w-4 h-4" />
+              {bulkFile ? bulkFile.name : 'Choose Excel file'}
+            </Button>
+          </div>
+
+          {bulkPayloads.length > 0 && (
+            <>
+              <div className="border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
+                <div className="max-h-64 overflow-auto">
+                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600 text-sm">
+                    <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">#</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">Title</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">Valid</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-600">
+                      {bulkPayloads.map((p, idx) => {
+                        const valid = (p.title?.trim()) && (p.coverImage?.trim());
+                        return (
+                          <tr key={`bulk-row-${idx}-${(p.title || '').slice(0, 20)}`} className={valid ? '' : 'bg-amber-50 dark:bg-amber-900/20'}>
+                            <td className="px-3 py-2 text-gray-600 dark:text-gray-400">{idx + 1}</td>
+                            <td className="px-3 py-2 font-medium text-gray-900 dark:text-gray-100 max-w-[200px] truncate" title={p.title}>{p.title || '—'}</td>
+                            <td className="px-3 py-2">{valid ? '✓' : 'Missing required'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Rows with Title and Cover Image URL will be imported. Others are skipped.
+              </p>
+              {bulkResult && (
+                <div className="rounded-lg border border-gray-200 dark:border-gray-600 p-4 bg-gray-50 dark:bg-gray-800/50">
+                  <p className="font-medium text-gray-900 dark:text-gray-100">Result: {bulkResult.created} created, {bulkResult.failed} failed.</p>
+                  {bulkResult.errors?.length > 0 && (
+                    <ul className="mt-2 text-sm text-red-600 dark:text-red-400 list-disc list-inside">
+                      {bulkResult.errors.slice(0, 10).map((e) => (
+                        <li key={`err-${e.row}-${e.message}`}>Row {e.row}: {e.message}</li>
+                      ))}
+                      {bulkResult.errors.length > 10 && <li>… and {bulkResult.errors.length - 10} more</li>}
+                    </ul>
+                  )}
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setBulkUploadOpen(false)}>Close</Button>
+                <Button
+                  onClick={handleBulkImport}
+                  loading={bulkImporting}
+                  disabled={bulkImporting || bulkPayloads.filter((p) => (p.title?.trim()) && (p.coverImage?.trim())).length === 0}
+                >
+                  Import {bulkPayloads.filter((p) => (p.title?.trim()) && (p.coverImage?.trim())).length} item(s)
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 };

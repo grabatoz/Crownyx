@@ -22,6 +22,7 @@ const productSchema = yup.object().shape({
   catalogueId: yup.string().required('Catalogue is required'),
   brand: yup.string(),
   tagline: yup.string(),
+  ctaLink: yup.string(),
   description: yup.string(),
   status: yup.string().oneOf(['DRAFT', 'PUBLISHED']).required(),
   isFeatured: yup.boolean(),
@@ -38,8 +39,7 @@ export const ProductForm = () => {
   const [images, setImages] = useState([]);
   const [detailedDescription, setDetailedDescription] = useState('');
   const [specifications, setSpecifications] = useState([{ label: '', value: '' }]);
-  const [features, setFeatures] = useState([{ title: '', description: '', icon: '' }]);
-  const [featureDetails, setFeatureDetails] = useState([{ title: '', description: '', image: '' }]);
+  const [featureDetails, setFeatureDetails] = useState([{ mode: 'imageText', title: '', description: '', image: '' }]);
 
   const {
     register,
@@ -90,8 +90,7 @@ export const ProductForm = () => {
       setImages(product.images || []);
       setDetailedDescription(product.detailedDescription || '');
       setSpecifications(product.specifications?.length ? product.specifications : [{ label: '', value: '' }]);
-      setFeatures(product.features?.length ? product.features : [{ title: '', description: '', icon: '' }]);
-      setFeatureDetails(product.featureDetails?.length ? product.featureDetails : [{ title: '', description: '', image: '' }]);
+      setFeatureDetails(product.featureDetails?.length ? product.featureDetails.map((fd) => ({ mode: fd.mode || 'imageText', title: fd.title || '', description: fd.description || '', image: fd.image || '' })) : [{ mode: 'imageText', title: '', description: '', image: '' }]);
     } catch (error) {
       console.error('Error fetching product:', error);
       toast.error('Failed to load product');
@@ -104,8 +103,10 @@ export const ProductForm = () => {
     try {
       setLoading(true);
       const filteredSpecs = specifications.filter((s) => s.label && s.value);
-      const filteredFeatures = features.filter((f) => f.title && f.description);
-      const filteredFeatureDetails = featureDetails.filter((f) => f.title && f.description);
+      const filteredFeatureDetails = featureDetails.filter((f) => {
+        if (f.mode === 'imageOnly') return !!(f.image && (typeof f.image === 'string' ? f.image : f.image?.url));
+        return !!(f.title && f.description && f.image && (typeof f.image === 'string' ? f.image : f.image?.url));
+      });
 
       const payload = {
         name: data.name,
@@ -113,6 +114,7 @@ export const ProductForm = () => {
         price: Number(data.price),
         catalogueId: data.catalogueId,
         tagline: data.tagline || undefined,
+        ctaLink: data.ctaLink || undefined,
         description: data.description || undefined,
         detailedDescription: detailedDescription || undefined,
         discount: Number(data.discount) || 0,
@@ -125,15 +127,10 @@ export const ProductForm = () => {
         ),
         specs: filteredSpecs.map((s) => `${s.label}:${s.value}`),
         specifications: filteredSpecs.map((s, i) => ({ label: s.label, value: s.value, order: i })),
-        features: filteredFeatures.map((f, i) => ({
-          title: f.title,
-          description: f.description,
-          icon: f.icon || undefined,
-          order: i,
-        })),
         featureDetails: filteredFeatureDetails.map((f, i) => ({
-          title: f.title,
-          description: f.description,
+          mode: f.mode || 'imageText',
+          title: f.mode === 'imageOnly' ? null : (f.title || null),
+          description: f.mode === 'imageOnly' ? null : (f.description || null),
           image: typeof f.image === 'string' ? f.image : (f.image?.url ?? f.image),
           order: i,
         })),
@@ -160,7 +157,6 @@ export const ProductForm = () => {
     { id: 'images', label: 'Images' },
     { id: 'description', label: 'Description' },
     { id: 'specs', label: 'Specifications' },
-    { id: 'features', label: 'Features' },
     { id: 'featureDetails', label: 'Feature Details' },
   ];
 
@@ -261,6 +257,12 @@ export const ProductForm = () => {
                   {...register('tagline')}
                   error={errors.tagline?.message}
                 />
+                <Input
+                  label="CTA Link"
+                  {...register('ctaLink')}
+                  error={errors.ctaLink?.message}
+                  placeholder="e.g. /products/123 or https://..."
+                />
                 <Textarea
                   label="Short Description"
                   {...register('description')}
@@ -360,81 +362,45 @@ export const ProductForm = () => {
               </div>
             )}
 
-            {activeTab === 'features' && (
-              <div className="space-y-4">
-                {features.map((feature, index) => (
-                  <Card key={index} className="p-4">
-                    <div className="space-y-4">
-                      <Input
-                        placeholder="Feature Title"
-                        value={feature.title}
-                        onChange={(e) => {
-                          const newFeatures = [...features];
-                          newFeatures[index].title = e.target.value;
-                          setFeatures(newFeatures);
-                        }}
-                      />
-                      <Textarea
-                        placeholder="Feature Description"
-                        value={feature.description}
-                        onChange={(e) => {
-                          const newFeatures = [...features];
-                          newFeatures[index].description = e.target.value;
-                          setFeatures(newFeatures);
-                        }}
-                      />
-                      <Input
-                        placeholder="Icon (icon name or SVG)"
-                        value={feature.icon}
-                        onChange={(e) => {
-                          const newFeatures = [...features];
-                          newFeatures[index].icon = e.target.value;
-                          setFeatures(newFeatures);
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        variant="danger"
-                        onClick={() => setFeatures(features.filter((_, i) => i !== index))}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  </Card>
-                ))}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setFeatures([...features, { title: '', description: '', icon: '' }])}
-                >
-                  Add Feature
-                </Button>
-              </div>
-            )}
-
             {activeTab === 'featureDetails' && (
               <div className="space-y-4">
                 {featureDetails.map((detail, index) => (
-                  <Card key={index} className="p-4">
+                  <Card key={`fd-${index}-${detail.mode}`} className="p-4">
                     <div className="space-y-4">
-                      <Input
-                        placeholder="Title"
-                        value={detail.title}
+                      <Select
+                        label="Mode"
+                        value={detail.mode || 'imageText'}
                         onChange={(e) => {
                           const newDetails = [...featureDetails];
-                          newDetails[index].title = e.target.value;
+                          newDetails[index] = { ...newDetails[index], mode: e.target.value };
                           setFeatureDetails(newDetails);
                         }}
-                      />
-                      <Textarea
-                        placeholder="Description"
-                        value={detail.description}
-                        onChange={(e) => {
-                          const newDetails = [...featureDetails];
-                          newDetails[index].description = e.target.value;
-                          setFeatureDetails(newDetails);
-                        }}
-                      />
+                      >
+                        <option value="imageText">Image + Text + Description</option>
+                        <option value="imageOnly">Image only</option>
+                      </Select>
+                      {(detail.mode || 'imageText') === 'imageText' && (
+                        <>
+                          <Input
+                            placeholder="Title"
+                            value={detail.title}
+                            onChange={(e) => {
+                              const newDetails = [...featureDetails];
+                              newDetails[index].title = e.target.value;
+                              setFeatureDetails(newDetails);
+                            }}
+                          />
+                          <Textarea
+                            placeholder="Description"
+                            value={detail.description}
+                            onChange={(e) => {
+                              const newDetails = [...featureDetails];
+                              newDetails[index].description = e.target.value;
+                              setFeatureDetails(newDetails);
+                            }}
+                          />
+                        </>
+                      )}
                       <ImageUpload
                         value={detail.image ? [detail.image] : []}
                         onChange={(val) => {
@@ -457,7 +423,7 @@ export const ProductForm = () => {
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => setFeatureDetails([...featureDetails, { title: '', description: '', image: '' }])}
+                  onClick={() => setFeatureDetails([...featureDetails, { mode: 'imageText', title: '', description: '', image: '' }])}
                 >
                   Add Feature Detail
                 </Button>

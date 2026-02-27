@@ -195,17 +195,6 @@ const getInitialData = () => ({
       uploadedAt: new Date('2024-01-14').toISOString(),
     },
   ],
-  featured: {
-    productId: '1',
-    heroImages: [
-      'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1200',
-      'https://images.unsplash.com/photo-1484704849700-f032a568e944?w=1200',
-    ],
-    ctaButtonText: 'Shop Now',
-    ctaButtonTextAr: 'تسوق الآن',
-    ctaButtonLink: '/products/1',
-    isActive: true,
-  },
   settings: {
     siteName: 'Crown Excel Trading',
     siteNameAr: 'تاجر التاج الملكي',
@@ -282,7 +271,17 @@ export const mockApi = {
 
   async forgotPassword(email) {
     await delay();
-    return { data: { message: 'Password reset email sent' } };
+    return { data: { message: 'If the email exists, a reset link has been sent' } };
+  },
+
+  async resetPassword(token, password) {
+    await delay();
+    if (!token || !password) {
+      const err = new Error('Invalid or expired token');
+      err.response = { status: 400, data: { message: 'Invalid or expired token' } };
+      throw err;
+    }
+    return { data: { message: 'Password has been reset successfully' } };
   },
 
   // Products endpoints
@@ -467,8 +466,12 @@ export const mockApi = {
 
   async uploadMedia(formData) {
     await delay(500); // Simulate upload delay
-    const files = formData.getAll('files');
-    const newMedia = files.map((file, index) => ({
+    const files = formData.getAll('files').length
+      ? formData.getAll('files')
+      : formData.get('file')
+        ? [formData.get('file')]
+        : [];
+    const newMedia = files.map((file) => ({
       id: generateId(),
       filename: file.name,
       url: URL.createObjectURL(file),
@@ -490,18 +493,6 @@ export const mockApi = {
     }
     mockData.media.splice(index, 1);
     return { data: { message: 'Media deleted successfully' } };
-  },
-
-  // Featured endpoints
-  async getFeatured() {
-    await delay();
-    return { data: mockData.featured };
-  },
-
-  async updateFeatured(featuredData) {
-    await delay();
-    mockData.featured = { ...mockData.featured, ...featuredData };
-    return { data: mockData.featured };
   },
 
   // Settings endpoints

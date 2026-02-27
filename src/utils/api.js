@@ -113,11 +113,6 @@ const createMockApi = () => {
           return mockApi.getMedia();
         }
         
-        // Featured
-        if (path === apiEndpoints.featured.get) {
-          return mockApi.getFeatured();
-        }
-        
         // Settings
         if (path === apiEndpoints.settings.get) {
           return mockApi.getSettings();
@@ -150,6 +145,9 @@ const createMockApi = () => {
         }
         if (path === apiEndpoints.auth.forgotPassword) {
           return mockApi.forgotPassword(data.email);
+        }
+        if (path === apiEndpoints.auth.resetPassword) {
+          return mockApi.resetPassword(data.token, data.password);
         }
         
         // Products
@@ -223,11 +221,6 @@ const createMockApi = () => {
           return mockApi.rejectReview(id);
         }
         
-        // Featured
-        if (path === apiEndpoints.featured.update) {
-          return mockApi.updateFeatured(data);
-        }
-        
         // Settings
         if (path === apiEndpoints.settings.update) {
           return mockApi.updateSettings(data);
@@ -296,8 +289,11 @@ const createMockApi = () => {
         
         // Media
         if (path.startsWith('/media/')) {
-          const id = path.split('/media/')[1];
-          return mockApi.deleteMedia(id);
+          const suffix = path.replace('/media/', '');
+          if (suffix.startsWith('by-url')) {
+            return { data: { message: 'Media deleted successfully' } };
+          }
+          return mockApi.deleteMedia(suffix);
         }
 
         // Carousel delete

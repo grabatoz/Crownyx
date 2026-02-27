@@ -6,6 +6,7 @@ export const apiEndpoints = {
     logout: '/auth/logout',
     refresh: '/auth/refresh',
     forgotPassword: '/auth/forgot-password',
+    resetPassword: '/auth/reset-password',
   },
   products: {
     list: '/products/admin',
@@ -14,6 +15,7 @@ export const apiEndpoints = {
     update: (id) => `/products/${id}`,
     delete: (id) => `/products/${id}`,
     duplicate: (id) => `/products/${id}/duplicate`,
+    bulkImport: '/products/bulk-import',
     byCategory: (categoryId) => `/products/category/${categoryId}`,
     public: '/products',
     publicDetail: (id) => `/products/${id}`,
@@ -25,10 +27,6 @@ export const apiEndpoints = {
     update: (id) => `/categories/${id}`,
     delete: (id) => `/categories/${id}`,
     reorder: '/categories/reorder',
-  },
-  featured: {
-    get: '/featured',
-    update: '/featured',
   },
   settings: {
     get: '/settings',
@@ -46,6 +44,7 @@ export const apiEndpoints = {
     list: '/media',
     upload: '/media/upload',
     delete: (id) => `/media/${id}`,
+    deleteByUrl: '/media/by-url',
   },
   reviews: {
     list: '/reviews',
@@ -68,6 +67,12 @@ export const apiEndpoints = {
   activity: {
     list: '/activity',
   },
+  analytics: {
+    overview: '/analytics/overview',
+    trafficSources: '/analytics/traffic-sources',
+    topPages: '/analytics/top-pages',
+    demographics: '/analytics/demographics',
+  },
   users: {
     list: '/users',
     detail: (id) => `/users/${id}`,
@@ -82,6 +87,7 @@ export const apiEndpoints = {
     update: (id) => `/catalogue/${id}`,
     delete: (id) => `/catalogue/${id}`,
     reorder: '/catalogue/reorder',
+    bulkImport: '/catalogue/bulk-import',
     public: '/catalogue/public',
     publicDetail: (id) => `/catalogue/public/${id}`,
   },

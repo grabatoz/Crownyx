@@ -4,10 +4,11 @@ import { cn } from '../../utils/cn';
 import api from '../../utils/api';
 import { apiEndpoints, API_URL } from '../../config/api';
 import toast from 'react-hot-toast';
+import { deleteMediaOnRemove, isUploadedFile } from '../../utils/mediaUtils';
 
 const getMediaFullUrl = (path) => {
   if (!path) return '';
-  if (path.startsWith('http')) return path;
+  if (path.startsWith('http') || path.startsWith('blob:')) return path;
   try {
     const base = API_URL || '';
     const origin = base ? new URL(base).origin : (typeof globalThis !== 'undefined' && globalThis.location ? globalThis.location.origin : '');
@@ -17,18 +18,30 @@ const getMediaFullUrl = (path) => {
   }
 };
 
+const toItem = (val) => {
+  if (!val) return null;
+  if (typeof val === 'string') return { id: null, url: val };
+  return { id: val.id || null, url: val.url || val };
+};
+
+const fromItem = (item) => {
+  if (!item) return null;
+  return item.id ? { id: item.id, url: item.url } : item.url;
+};
+
 export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1024 * 1024, accept = 'image/*' }) => {
   const normalizeValue = (val) => {
     if (!val) return [];
     if (Array.isArray(val)) {
-      return val.map(item => typeof item === 'string' ? item : (item.url || item));
+      return val.map((item) => (typeof item === 'string' ? { id: null, url: item } : { id: item.id || null, url: item.url || item }));
     }
-    return [typeof val === 'string' ? val : (val.url || val)];
+    return [toItem(val)];
   };
 
   const [previews, setPreviews] = useState(() => normalizeValue(value));
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [removingIndex, setRemovingIndex] = useState(null);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -37,7 +50,7 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
 
   const handleFiles = async (files) => {
     const fileArray = Array.from(files);
-    const validFiles = fileArray.filter(file => {
+    const validFiles = fileArray.filter((file) => {
       if (file.size > maxSize) {
         toast.error(`File ${file.name} is too large. Max size is ${maxSize / 1024 / 1024}MB`);
         return false;
@@ -49,21 +62,24 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
 
     setUploading(true);
     try {
-      const uploadedUrls = [];
+      const uploaded = [];
       for (const file of validFiles) {
         const formData = new FormData();
         formData.append('file', file);
         const res = await api.post(apiEndpoints.media.upload, formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        const url = res.data?.url ?? res.data?.mediaUrl ?? '';
+        const data = res.data?.data ?? res.data;
+        const item = Array.isArray(data) ? data[0] : data;
+        const id = item?.id ?? null;
+        const url = item?.url ?? res.data?.url ?? res.data?.mediaUrl ?? '';
         const fullUrl = getMediaFullUrl(url);
-        uploadedUrls.push(fullUrl);
+        uploaded.push({ id, url: fullUrl });
       }
-      const newPreviews = multiple ? [...previews, ...uploadedUrls] : [uploadedUrls[0]];
+      const newPreviews = multiple ? [...previews, ...uploaded] : [uploaded[0]];
       setPreviews(newPreviews);
-      onChange(multiple ? newPreviews : newPreviews[0]);
-      toast.success(uploadedUrls.length > 1 ? `${uploadedUrls.length} files uploaded` : 'File uploaded');
+      onChange(multiple ? newPreviews.map(fromItem) : fromItem(newPreviews[0]));
+      toast.success(uploaded.length > 1 ? `${uploaded.length} files uploaded` : 'File uploaded');
     } catch (error) {
       console.error('Upload error:', error);
       toast.error(error.response?.data?.message || 'Upload failed');
@@ -86,15 +102,27 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    if (e.dataTransfer.files?.[0]) {
       handleFiles(e.dataTransfer.files);
     }
   };
 
-  const removeImage = (index) => {
+  const removeImage = async (index) => {
+    const item = previews[index];
+    const url = typeof item === 'string' ? item : item?.url;
     const newPreviews = previews.filter((_, i) => i !== index);
+    setRemovingIndex(index);
+    try {
+      if (item?.id || (url && isUploadedFile(url))) {
+        await deleteMediaOnRemove(typeof item === 'object' ? item : url);
+      } else {
+        toast.success('Image removed.');
+      }
+    } finally {
+      setRemovingIndex(null);
+    }
     setPreviews(newPreviews);
-    onChange(multiple ? newPreviews : newPreviews[0] || null);
+    onChange(multiple ? newPreviews.map(fromItem) : (newPreviews[0] ? fromItem(newPreviews[0]) : null));
   };
 
   return (
@@ -149,22 +177,28 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
 
       {previews.length > 0 && (
         <div className={cn('grid gap-4', multiple ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-1')}>
-          {previews.map((preview, index) => (
-            <div key={index} className="relative group">
-              <img
-                src={preview}
-                alt={`Preview ${index + 1}`}
-                className="w-full h-32 object-cover rounded-lg"
-              />
-              <button
-                type="button"
-                onClick={() => removeImage(index)}
-                className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
+          {previews.map((preview, index) => {
+            const url = typeof preview === 'string' ? preview : preview?.url;
+            const isRemoving = removingIndex === index;
+            return (
+              <div key={index} className="relative group">
+                <img
+                  src={url}
+                  alt={`Preview ${index + 1}`}
+                  className={cn('w-full h-32 object-cover rounded-lg', isRemoving && 'opacity-50')}
+                />
+                <button
+                  type="button"
+                  onClick={() => removeImage(index)}
+                  disabled={isRemoving}
+                  className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-70"
+                  title="Remove image"
+                >
+                  {isRemoving ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

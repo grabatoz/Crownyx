@@ -37,6 +37,10 @@ npm install
    ```
    VITE_API_URL=http://localhost:3000/api/v1
    ```
+   - (Optional) For GA4 analytics in the admin dashboard: create a Looker Studio report for property `G-MYF9RC4WYN`, publish it, copy the embed URL, and add:
+   ```
+   VITE_GA4_LOOKER_EMBED_URL=https://lookerstudio.google.com/embed/reporting/...
+   ```
 
 3. Start development server:
 ```bash

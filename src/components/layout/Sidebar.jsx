@@ -2,7 +2,6 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
-  Star,
   MessageSquare,
   LogOut,
   Menu,
@@ -13,16 +12,18 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useSidebarSearch } from '../../context/SidebarSearchContext';
 import { cn } from '../../utils/cn';
 import { useState } from 'react';
+import crownExcelLogo from '../../assets/crown_excel_logo.png';
+import landscapeLogo from '../../assets/original color landscape.png';
 
 const menuItems = [
   { path: '/', icon: LayoutDashboard, label: 'Dashboard', adminOnly: true },
   { path: '/carousel', icon: LayoutList, label: 'Carousel' },
   { path: '/catalogue', icon: BookOpen, label: 'Catalogue' },
   { path: '/products', icon: Package, label: 'Products' },
-  { path: '/featured', icon: Star, label: 'Featured' },
   { path: '/reviews', icon: MessageSquare, label: 'Reviews' },
   { path: '/branding', icon: Palette, label: 'Site Settings', adminOnly: true },
   { path: '/users', icon: Users, label: 'Users', adminOnly: true },
@@ -30,7 +31,9 @@ const menuItems = [
 
 export const Sidebar = () => {
   const { logout, isAdminRole } = useAuth();
+  const { theme } = useTheme();
   const { search } = useSidebarSearch();
+  const logoSrc = theme === 'light' ? landscapeLogo : crownExcelLogo;
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const searchLower = (search || '').trim().toLowerCase();
@@ -57,7 +60,7 @@ export const Sidebar = () => {
       >
         <div className="h-full flex flex-col">
           <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-            <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Crown Excel CMS</h1>
+            <img src={logoSrc} alt="Crown Excel" className="h-10 object-contain" />
           </div>
 
           <nav className="flex-1 p-4 space-y-2 overflow-y-auto">

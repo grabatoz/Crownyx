@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Upload, Loader2 } from 'lucide-react';
+import { Upload, Loader2, Image, Menu, Star, Store, Plus, Trash2, FileText } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { Input } from '../components/common/Input';
@@ -7,6 +7,7 @@ import { Textarea } from '../components/common/Textarea';
 import api from '../utils/api';
 import { apiEndpoints, API_URL } from '../config/api';
 import toast from 'react-hot-toast';
+import { deleteMediaOnRemove } from '../utils/mediaUtils';
 
 const getMediaFullUrl = (path) => {
   if (!path) return '';
@@ -37,6 +38,25 @@ const ICON_OPTIONS = [
   { value: 'lock', label: 'Lock' },
 ];
 
+const DAYS_OF_WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+const defaultStore = () => ({
+  brandName: '',
+  locationName: '',
+  address: '',
+  directionsLink: '',
+  phone: '',
+  workingHours: {
+    monday: '10:00 AM - 10:00 PM',
+    tuesday: '10:00 AM - 10:00 PM',
+    wednesday: '10:00 AM - 10:00 PM',
+    thursday: '10:00 AM - 10:00 PM',
+    friday: '10:00 AM - 11:00 PM',
+    saturday: '10:00 AM - 11:00 PM',
+    sunday: '10:00 AM - 10:00 PM',
+  },
+});
+
 const defaultWhyChooseFeatures = () => [
   { icon: 'zap', title: 'Advanced Technology', description: 'Cutting-edge innovation for superior performance.' },
   { icon: 'sparkles', title: 'Premium Quality', description: 'Built with the finest materials and craftsmanship.' },
@@ -45,12 +65,16 @@ const defaultWhyChooseFeatures = () => [
 ];
 
 export const Branding = () => {
+  const [activeTab, setActiveTab] = useState('logo');
+  const [selectedStoreIndex, setSelectedStoreIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingNavbar, setUploadingNavbar] = useState(false);
+  const [uploadingBrochure, setUploadingBrochure] = useState(false);
   const logoInputRef = useRef(null);
   const navbarImageInputRef = useRef(null);
+  const brochureInputRef = useRef(null);
 
   const [formData, setFormData] = useState({
     logo: '',
@@ -62,6 +86,14 @@ export const Branding = () => {
     whyChooseTitle: 'Why Choose Our Products',
     whyChooseSubtitle: 'Discover what makes our products stand out from the competition.',
     whyChooseFeatures: defaultWhyChooseFeatures(),
+    stores: [],
+    brochure: '',
+    contactAddress: '',
+    contactPhone: '',
+    contactEmail: '',
+    socialFacebook: '',
+    socialLinkedin: '',
+    socialTwitter: '',
   });
 
   useEffect(() => {
@@ -85,6 +117,20 @@ export const Branding = () => {
         whyChooseTitle: data.whyChooseTitle ?? 'Why Choose Our Products',
         whyChooseSubtitle: data.whyChooseSubtitle ?? 'Discover what makes our products stand out from the competition.',
         whyChooseFeatures: features.length >= 4 ? features : [...features, ...defaultWhyChooseFeatures().slice(features.length, 4)],
+        stores: Array.isArray(data.stores) && data.stores.length > 0
+          ? data.stores.map((s) => ({
+              ...defaultStore(),
+              ...s,
+              workingHours: { ...defaultStore().workingHours, ...(s.workingHours || {}) },
+            }))
+          : [],
+        brochure: data.brochure ?? '',
+        contactAddress: data.contactAddress ?? data.address ?? '',
+        contactPhone: data.contactPhone ?? '',
+        contactEmail: data.contactEmail ?? '',
+        socialFacebook: data.socialMedia?.facebook ?? data.socialFacebook ?? '',
+        socialLinkedin: data.socialMedia?.linkedin ?? data.socialLinkedin ?? '',
+        socialTwitter: data.socialMedia?.twitter ?? data.socialTwitter ?? '',
       }));
     } catch (error) {
       console.error('Error fetching branding:', error);
@@ -126,6 +172,36 @@ export const Branding = () => {
     }
   };
 
+  const handleBrochureUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      toast.error('Please select a PDF file');
+      return;
+    }
+
+    try {
+      setUploadingBrochure(true);
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await api.post(apiEndpoints.media.upload, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const url = res.data?.url ?? res.data?.mediaUrl ?? '';
+      const fullUrl = getMediaFullUrl(url);
+      setFormData((prev) => ({ ...prev, brochure: fullUrl }));
+      toast.success('Brochure uploaded');
+    } catch (error) {
+      console.error('Brochure upload error:', error);
+      toast.error(error.response?.data?.message || 'Upload failed');
+    } finally {
+      setUploadingBrochure(false);
+    }
+  };
+
   const handleNavbarImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -155,6 +231,46 @@ export const Branding = () => {
     }
   };
 
+  const addStore = () => {
+    setFormData((prev) => {
+      const nextStores = [...(prev.stores || []), defaultStore()];
+      return { ...prev, stores: nextStores };
+    });
+    setSelectedStoreIndex((formData.stores || []).length);
+  };
+
+  const removeStore = (index) => {
+    setFormData((prev) => {
+      const next = (prev.stores || []).filter((_, i) => i !== index);
+      return { ...prev, stores: next };
+    });
+    setSelectedStoreIndex((i) => {
+      if (i === index) return Math.max(0, index - 1);
+      return i > index ? i - 1 : i;
+    });
+  };
+
+  const setStore = (index, field, value) => {
+    setFormData((prev) => {
+      const next = [...(prev.stores || [])];
+      if (!next[index]) next[index] = defaultStore();
+      next[index] = { ...next[index], [field]: value };
+      return { ...prev, stores: next };
+    });
+  };
+
+  const setStoreWorkingHours = (storeIndex, day, value) => {
+    setFormData((prev) => {
+      const next = [...(prev.stores || [])];
+      if (!next[storeIndex]) next[storeIndex] = defaultStore();
+      next[storeIndex] = {
+        ...next[storeIndex],
+        workingHours: { ...(next[storeIndex].workingHours || {}), [day]: value },
+      };
+      return { ...prev, stores: next };
+    });
+  };
+
   const setWhyChooseFeature = (index, field, value) => {
     setFormData((prev) => {
       const next = [...prev.whyChooseFeatures];
@@ -177,6 +293,16 @@ export const Branding = () => {
         whyChooseTitle: formData.whyChooseTitle || null,
         whyChooseSubtitle: formData.whyChooseSubtitle || null,
         whyChooseFeatures: formData.whyChooseFeatures || null,
+        stores: formData.stores || null,
+        brochure: formData.brochure || null,
+        contactAddress: formData.contactAddress || null,
+        contactPhone: formData.contactPhone || null,
+        contactEmail: formData.contactEmail || null,
+        socialMedia: {
+          facebook: formData.socialFacebook || null,
+          linkedin: formData.socialLinkedin || null,
+          twitter: formData.socialTwitter || null,
+        },
       };
       await api.patch(apiEndpoints.settings.branding, payload);
       toast.success('Site settings saved');
@@ -209,8 +335,16 @@ export const Branding = () => {
     );
   }
 
+  const tabs = [
+    { id: 'logo', label: 'Logo & identity', icon: Image },
+    { id: 'navbar', label: 'Navbar', icon: Menu },
+    { id: 'whyChoose', label: 'Why Choose', icon: Star },
+    { id: 'store', label: 'Store', icon: Store },
+    { id: 'brochure', label: 'Brochure', icon: FileText },
+  ];
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 sm:text-3xl">Site Settings</h1>
         <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
@@ -218,11 +352,31 @@ export const Branding = () => {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-10">
+      <div className="border-b border-gray-200 dark:border-gray-700">
+        <nav className="flex gap-1" aria-label="Site settings tabs">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                activeTab === id
+                  ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
         {/* ——— 1. Logo & identity ——— */}
+        {activeTab === 'logo' && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 text-sm font-semibold">1</span>
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Logo & identity</h2>
           </div>
           <Card className="p-6">
@@ -269,20 +423,75 @@ export const Branding = () => {
                     variant="ghost"
                     size="sm"
                     className="mt-2 text-red-600"
-                    onClick={() => setFormData((prev) => ({ ...prev, logo: '' }))}
+                    onClick={async () => {
+                      await deleteMediaOnRemove(formData.logo);
+                      setFormData((prev) => ({ ...prev, logo: '' }));
+                    }}
                   >
                     Remove logo
                   </Button>
                 </div>
               )}
             </div>
+
+            <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700 space-y-4">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Contact details</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Shown in the footer and contact sections of the landing page.
+              </p>
+              <Input
+                label="Address / Location"
+                value={formData.contactAddress || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, contactAddress: e.target.value }))}
+                placeholder="e.g. Dubai, UAE"
+              />
+              <Input
+                label="Phone"
+                value={formData.contactPhone || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, contactPhone: e.target.value }))}
+                placeholder="e.g. +971 XX XXX XXXX"
+              />
+              <Input
+                label="Email"
+                type="email"
+                value={formData.contactEmail || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, contactEmail: e.target.value }))}
+                placeholder="e.g. info@crown-excel.ae"
+              />
+            </div>
+
+            <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700 space-y-4">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Social links</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                URLs for social media icons in the footer.
+              </p>
+              <Input
+                label="Facebook"
+                value={formData.socialFacebook || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, socialFacebook: e.target.value }))}
+                placeholder="https://facebook.com/..."
+              />
+              <Input
+                label="LinkedIn"
+                value={formData.socialLinkedin || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, socialLinkedin: e.target.value }))}
+                placeholder="https://linkedin.com/..."
+              />
+              <Input
+                label="Twitter / X"
+                value={formData.socialTwitter || ''}
+                onChange={(e) => setFormData((prev) => ({ ...prev, socialTwitter: e.target.value }))}
+                placeholder="https://twitter.com/..."
+              />
+            </div>
           </Card>
         </section>
+        )}
 
         {/* ——— 2. Navbar ——— */}
+        {activeTab === 'navbar' && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 text-sm font-semibold">2</span>
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Navbar</h2>
           </div>
           <Card className="p-6 space-y-6">
@@ -334,6 +543,27 @@ export const Branding = () => {
                   onChange={(e) => setFormData((prev) => ({ ...prev, navbarBackgroundImage: e.target.value }))}
                   placeholder="https://… or /uploads/navbar-bg.jpg"
                 />
+                {formData.navbarBackgroundImage && (
+                  <div className="flex items-center gap-2">
+                    <img
+                      src={getMediaFullUrl(formData.navbarBackgroundImage)}
+                      alt="Navbar preview"
+                      className="h-12 w-24 object-cover rounded border border-gray-200 dark:border-gray-600"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-600"
+                      onClick={async () => {
+                        await deleteMediaOnRemove(formData.navbarBackgroundImage);
+                        setFormData((prev) => ({ ...prev, navbarBackgroundImage: '' }));
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -404,11 +634,12 @@ export const Branding = () => {
             </div>
           </Card>
         </section>
+        )}
 
         {/* ——— 3. Why Choose Our Products ——— */}
+        {activeTab === 'whyChoose' && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 text-sm font-semibold">3</span>
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Why Choose Our Products</h2>
           </div>
           <Card className="p-6 space-y-6">
@@ -470,10 +701,211 @@ export const Branding = () => {
             </div>
           </Card>
         </section>
+        )}
 
-        <div className="flex justify-end pt-2">
+        {/* ——— 4. Brochure ——— */}
+        {activeTab === 'brochure' && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Brochure</h2>
+          </div>
+          <Card className="p-6 space-y-6">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Upload a PDF brochure for customers to view or download on the landing page.
+            </p>
+            <div className="flex flex-wrap items-start gap-6">
+              <div className="flex flex-col gap-2">
+                <input
+                  ref={brochureInputRef}
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  onChange={handleBrochureUpload}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => brochureInputRef.current?.click()}
+                  disabled={uploadingBrochure}
+                >
+                  {uploadingBrochure ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                  {uploadingBrochure ? 'Uploading…' : 'Upload brochure (PDF)'}
+                </Button>
+                <Input
+                  label="Or paste brochure URL"
+                  value={formData.brochure || ''}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, brochure: e.target.value }))}
+                  placeholder="https://… or /uploads/brochure.pdf"
+                />
+              </div>
+              {formData.brochure && (
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-800/50">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Current brochure</p>
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-8 h-8 text-primary-500" />
+                    <a
+                      href={getMediaFullUrl(formData.brochure)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-primary-600 dark:text-primary-400 hover:underline truncate max-w-[200px]"
+                    >
+                      View brochure
+                    </a>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2 text-red-600"
+                    onClick={async () => {
+                      await deleteMediaOnRemove(formData.brochure);
+                      setFormData((prev) => ({ ...prev, brochure: '' }));
+                    }}
+                  >
+                    Remove brochure
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Card>
+        </section>
+        )}
+
+        {/* ——— 5. Store ——— */}
+        {activeTab === 'store' && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">In Store Availability</h2>
+            <Button type="button" variant="outline" size="sm" onClick={addStore}>
+              <Plus className="w-4 h-4" />
+              Add Store
+            </Button>
+          </div>
+          <Card className="p-0 overflow-hidden">
+            <div className="flex flex-col lg:flex-row min-h-[400px]">
+              {/* Left: Store list */}
+              <div className="lg:w-72 border-r border-gray-200 dark:border-gray-700 overflow-y-auto max-h-[400px] lg:max-h-none">
+                {(formData.stores || []).length === 0 ? (
+                  <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                    No stores added. Click &quot;Add Store&quot; to add one.
+                  </div>
+                ) : (
+                  (formData.stores || []).map((store, index) => (
+                    <button
+                      key={`store-${index}-${store.brandName}-${store.locationName}`}
+                      type="button"
+                      onClick={() => setSelectedStoreIndex(index)}
+                      className={`w-full flex items-center gap-3 px-4 py-3 text-left border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors ${
+                        selectedStoreIndex === index ? 'bg-primary-50 dark:bg-primary-900/20 border-l-4 border-l-primary-500' : ''
+                      }`}
+                    >
+                      <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-600 flex items-center justify-center">
+                        <Store className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-900 dark:text-gray-100 truncate">{store.brandName || 'Unnamed'}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{store.locationName || 'No location'}</p>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+              {/* Right: Selected store details */}
+              <div className="flex-1 p-6 overflow-y-auto">
+                {(formData.stores || []).length === 0 ? null : (() => {
+                  const safeIndex = Math.min(selectedStoreIndex, Math.max(0, (formData.stores?.length || 1) - 1));
+                  const store = formData.stores?.[safeIndex];
+                  if (!store) return null;
+                  return (
+                    <div className="space-y-6">
+                      <div className="flex items-start justify-between gap-4">
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                          {store.brandName && store.locationName ? `${store.brandName}, ${store.locationName}` : store.brandName || store.locationName || 'Store details'}
+                        </h3>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          onClick={() => removeStore(safeIndex)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Delete
+                        </Button>
+                      </div>
+
+                      <Input
+                        label="Brand name"
+                        value={store.brandName || ''}
+                        onChange={(e) => setStore(safeIndex, 'brandName', e.target.value)}
+                        placeholder="e.g. Crown Excel"
+                      />
+                      <Input
+                        label="Location / Mall name"
+                        value={store.locationName || ''}
+                        onChange={(e) => setStore(safeIndex, 'locationName', e.target.value)}
+                        placeholder="e.g. Abu Dhabi Mall"
+                      />
+                      <Textarea
+                        label="Address"
+                        value={store.address || ''}
+                        onChange={(e) => setStore(safeIndex, 'address', e.target.value)}
+                        placeholder="Full address"
+                        rows={2}
+                      />
+                      <Input
+                        label="Get Directions link"
+                        value={store.directionsLink || ''}
+                        onChange={(e) => setStore(safeIndex, 'directionsLink', e.target.value)}
+                        placeholder="https://maps.google.com/…"
+                      />
+                      <Input
+                        label="Phone"
+                        value={store.phone || ''}
+                        onChange={(e) => setStore(safeIndex, 'phone', e.target.value)}
+                        placeholder="e.g. 600 502 034"
+                      />
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Working hours</label>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                          Enter times (e.g. 10:00 AM - 10:00 PM) or &quot;Closed&quot; for closed days.
+                        </p>
+                        <div className="space-y-2">
+                          {DAYS_OF_WEEK.map((day) => (
+                            <div key={day} className="flex items-center gap-3">
+                              <span className="w-24 text-sm font-medium text-gray-600 dark:text-gray-400 capitalize">{day}</span>
+                              <Input
+                                value={(store.workingHours || {})[day] || ''}
+                                onChange={(e) => setStoreWorkingHours(safeIndex, day, e.target.value)}
+                                placeholder="10:00 AM - 10:00 PM or Closed"
+                                className="flex-1"
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setStoreWorkingHours(safeIndex, day, 'Closed')}
+                                className="shrink-0 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                              >
+                                Closed
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          </Card>
+        </section>
+        )}
+
+        <div className="flex justify-end pt-4 border-t border-gray-200 dark:border-gray-700">
           <Button type="submit" loading={saving}>
-            Save site settings
+            Save all settings
           </Button>
         </div>
       </form>

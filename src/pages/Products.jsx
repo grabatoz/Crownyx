@@ -1,15 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Edit, Trash2, Search, Copy } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Copy, Upload, FileSpreadsheet } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/common/Table';
 import { Card } from '../components/common/Card';
 import { ConfirmModal } from '../components/common/ConfirmModal';
+import { Modal } from '../components/common/Modal';
 import api from '../utils/api';
 import { apiEndpoints } from '../config/api';
 import toast from 'react-hot-toast';
+import { parseExcelFile, mapRowsToProducts, resolveCatalogueIdByTitle } from '../utils/excelParser';
 
 export const Products = () => {
   const [products, setProducts] = useState([]);
@@ -19,6 +21,12 @@ export const Products = () => {
   const [filterCatalogue, setFilterCatalogue] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, product: null });
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
+  const [bulkFile, setBulkFile] = useState(null);
+  const [bulkPayloads, setBulkPayloads] = useState([]);
+  const [bulkImporting, setBulkImporting] = useState(false);
+  const [bulkResult, setBulkResult] = useState(null);
+  const bulkInputRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -75,6 +83,123 @@ export const Products = () => {
     }
   };
 
+  const handleBulkFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const name = (file.name || '').toLowerCase();
+    if (!name.endsWith('.xlsx') && !name.endsWith('.xls')) {
+      toast.error('Please upload an Excel file (.xlsx or .xls)');
+      return;
+    }
+    try {
+      setBulkFile(file);
+      setBulkResult(null);
+      const { headers, rows } = await parseExcelFile(file);
+      if (!rows.length) {
+        toast.error('No data rows found in the file');
+        setBulkPayloads([]);
+        return;
+      }
+      const { payloads } = mapRowsToProducts(rows, headers);
+      setBulkPayloads(payloads);
+      toast.success(`Parsed ${rows.length} row(s). Review and click Import.`);
+    } catch (err) {
+      console.error('Excel parse error:', err);
+      toast.error('Failed to parse Excel file');
+      setBulkFile(null);
+      setBulkPayloads([]);
+    }
+  };
+
+  const buildBulkPayload = (p, catalogueId) => {
+    const specifications = Array.isArray(p.specifications) && p.specifications.length > 0
+      ? p.specifications
+      : undefined;
+    const featureDetails = Array.isArray(p.featureDetails) && p.featureDetails.length > 0
+      ? p.featureDetails.filter((f) => f.image)
+      : undefined;
+    return {
+      name: (p.name || '').trim(),
+      sku: (p.sku || '').trim(),
+      price: Number(p.price) || 0,
+      discount: Number(p.discount) || 0,
+      catalogueId,
+      brand: (p.brand || '').trim() || undefined,
+      tagline: (p.tagline || '').trim() || undefined,
+      description: (p.description || '').trim() || undefined,
+      status: p.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+      ...(specifications && { specifications }),
+      ...(featureDetails && { featureDetails }),
+    };
+  };
+
+  const handleBulkImport = async () => {
+    const toCreate = bulkPayloads.filter((p) => {
+      const hasName = (p.name || '').trim();
+      const hasSku = (p.sku || '').trim();
+      const hasPrice = p.price != null && Number(p.price) > 0;
+      const catalogueId = resolveCatalogueIdByTitle(catalogues, p.catalogueTitle);
+      return hasName && hasSku && hasPrice && catalogueId;
+    });
+    if (toCreate.length === 0) {
+      const invalidCount = bulkPayloads.filter((p) => {
+        const catalogueId = resolveCatalogueIdByTitle(catalogues, p.catalogueTitle);
+        return !catalogueId && (p.catalogueTitle || '').trim();
+      }).length;
+      if (invalidCount > 0) {
+        toast.error(`Catalogue title must match an existing catalogue. ${invalidCount} row(s) have unknown catalogue.`);
+      } else {
+        toast.error('No valid rows to import. Each row needs Name, SKU, Price, and a matching Catalogue title.');
+      }
+      return;
+    }
+    setBulkImporting(true);
+    setBulkResult(null);
+    let created = 0;
+    const errors = [];
+    try {
+      for (const p of toCreate) {
+        const catalogueId = resolveCatalogueIdByTitle(catalogues, p.catalogueTitle);
+        const payload = buildBulkPayload(p, catalogueId);
+        try {
+          await api.post(apiEndpoints.products.create, payload);
+          created++;
+        } catch (err) {
+          errors.push({ row: p._sourceRow || (bulkPayloads.indexOf(p) + 2), message: err.response?.data?.message || err.message || 'Failed' });
+        }
+      }
+      setBulkResult({ created, failed: errors.length, errors });
+      if (created > 0) {
+        toast.success(`Imported ${created} product(s).`);
+        fetchProducts();
+      }
+      if (errors.length > 0) {
+        toast.error(`${errors.length} row(s) failed. See details below.`);
+      }
+    } finally {
+      setBulkImporting(false);
+    }
+  };
+
+  const getValidBulkCount = () => {
+    return bulkPayloads.filter((p) => {
+      const hasName = (p.name || '').trim();
+      const hasSku = (p.sku || '').trim();
+      const hasPrice = p.price != null && Number(p.price) > 0;
+      const catalogueId = resolveCatalogueIdByTitle(catalogues, p.catalogueTitle);
+      return hasName && hasSku && hasPrice && catalogueId;
+    }).length;
+  };
+
+  const isBulkRowValid = (p) => {
+    const hasName = (p.name || '').trim();
+    const hasSku = (p.sku || '').trim();
+    const hasPrice = p.price != null && Number(p.price) > 0;
+    const catalogueId = resolveCatalogueIdByTitle(catalogues, p.catalogueTitle);
+    return hasName && hasSku && hasPrice && catalogueId;
+  };
+
   const filteredProducts = (Array.isArray(products) ? products : []).filter((product) => {
     const matchesSearch =
       !searchTerm ||
@@ -94,10 +219,16 @@ export const Products = () => {
           <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Products</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-2">Manage your product catalog</p>
         </div>
-        <Button onClick={() => navigate('/products/new')}>
-          <Plus className="w-4 h-4" />
-          Add Product
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setBulkUploadOpen(true)}>
+            <FileSpreadsheet className="w-4 h-4" />
+            Bulk upload (Excel)
+          </Button>
+          <Button onClick={() => navigate('/products/new')}>
+            <Plus className="w-4 h-4" />
+            Add Product
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -234,6 +365,98 @@ export const Products = () => {
           </Table>
         )}
       </Card>
+
+      <Modal
+        isOpen={bulkUploadOpen}
+        onClose={() => setBulkUploadOpen(false)}
+        title="Bulk upload products (Excel)"
+        size="xl"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Upload an Excel file (.xlsx or .xls). First row = headers. Supported columns: <strong>Name</strong>, <strong>SKU</strong>, <strong>Price</strong>, <strong>Catalogue</strong> (must match existing), Discount, Brand, Tagline, Description, Status. <strong>Specifications</strong>: Label:Value|Label2:Value2. <strong>Feature Details</strong>: image URLs separated by |, or Title||Description||ImageURL||| for next block.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              ref={bulkInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleBulkFileChange}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => bulkInputRef.current?.click()}
+            >
+              <Upload className="w-4 h-4" />
+              {bulkFile ? bulkFile.name : 'Choose Excel file'}
+            </Button>
+          </div>
+
+          {bulkPayloads.length > 0 && (
+            <>
+              <div className="border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
+                <div className="max-h-64 overflow-auto">
+                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600 text-sm">
+                    <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">#</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">Name</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">SKU</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">Catalogue</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">Price</th>
+                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">Valid</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-600">
+                      {bulkPayloads.map((p, idx) => {
+                        const valid = isBulkRowValid(p);
+                        return (
+                          <tr key={`bulk-row-${idx}-${(p.sku || '').slice(0, 20)}`} className={valid ? '' : 'bg-amber-50 dark:bg-amber-900/20'}>
+                            <td className="px-3 py-2 text-gray-600 dark:text-gray-400">{idx + 1}</td>
+                            <td className="px-3 py-2 font-medium text-gray-900 dark:text-gray-100 max-w-[140px] truncate" title={p.name}>{p.name || '—'}</td>
+                            <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{p.sku || '—'}</td>
+                            <td className="px-3 py-2 text-gray-600 dark:text-gray-400 max-w-[120px] truncate" title={p.catalogueTitle}>{p.catalogueTitle || '—'}</td>
+                            <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{Number(p.price).toFixed(2)}</td>
+                            <td className="px-3 py-2">{valid ? '✓' : 'Missing or invalid'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Rows with Name, SKU, Price, and a matching Catalogue title will be imported. Others are skipped.
+              </p>
+              {bulkResult && (
+                <div className="rounded-lg border border-gray-200 dark:border-gray-600 p-4 bg-gray-50 dark:bg-gray-800/50">
+                  <p className="font-medium text-gray-900 dark:text-gray-100">Result: {bulkResult.created} created, {bulkResult.failed} failed.</p>
+                  {bulkResult.errors?.length > 0 && (
+                    <ul className="mt-2 text-sm text-red-600 dark:text-red-400 list-disc list-inside">
+                      {bulkResult.errors.slice(0, 10).map((e) => (
+                        <li key={`err-${e.row}-${e.message}`}>Row {e.row}: {e.message}</li>
+                      ))}
+                      {bulkResult.errors.length > 10 && <li>… and {bulkResult.errors.length - 10} more</li>}
+                    </ul>
+                  )}
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setBulkUploadOpen(false)}>Close</Button>
+                <Button
+                  onClick={handleBulkImport}
+                  loading={bulkImporting}
+                  disabled={bulkImporting || getValidBulkCount() === 0}
+                >
+                  Import {getValidBulkCount()} product(s)
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
 
       <ConfirmModal
         isOpen={deleteModal.isOpen}

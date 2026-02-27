@@ -4,10 +4,10 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { Layout } from './components/layout/Layout';
 import { Login } from './pages/Login';
+import { ResetPassword } from './pages/ResetPassword';
 import { Dashboard } from './pages/Dashboard';
 import { Products } from './pages/Products';
 import { ProductForm } from './pages/ProductForm';
-import { Featured } from './pages/Featured';
 import { Reviews } from './pages/Reviews';
 import { Carousel } from './pages/Carousel';
 import { Catalogue } from './pages/Catalogue';
@@ -21,6 +21,7 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route
               path="/"
               element={
@@ -57,16 +58,6 @@ function App() {
                 <ProtectedRoute>
                   <Layout>
                     <ProductForm />
-                  </Layout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/featured"
-              element={
-                <ProtectedRoute>
-                  <Layout>
-                    <Featured />
                   </Layout>
                 </ProtectedRoute>
               }
