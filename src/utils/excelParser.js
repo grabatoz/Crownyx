@@ -1,12 +1,12 @@
-import * as XLSX from 'xlsx';
-
 /**
  * Parse an Excel file (.xlsx, .xls) and return an array of row objects.
  * First row is treated as headers; each subsequent row becomes an object with header keys.
+ * xlsx is loaded on-demand to reduce initial bundle size.
  * @param {File} file - Excel file
  * @returns {Promise<{ headers: string[], rows: Record<string, unknown>[] }>}
  */
 export async function parseExcelFile(file) {
+  const XLSX = await import('xlsx');
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });
   const firstSheetName = workbook.SheetNames[0];

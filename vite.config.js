@@ -9,6 +9,9 @@ export default defineConfig({
     port: 3001,
     strictPort: false,
   },
+  esbuild: {
+    drop: ['console', 'debugger'],
+  },
   build: {
     rollupOptions: {
       output: {
@@ -16,7 +19,6 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-forms': ['react-hook-form', '@hookform/resolvers', 'yup'],
           'vendor-tiptap': ['@tiptap/react', '@tiptap/starter-kit', '@tiptap/extension-image', '@tiptap/extension-link'],
-          'vendor-xlsx': ['xlsx'],
           'vendor-ui': ['lucide-react', 'clsx', 'tailwind-merge'],
         },
       },
