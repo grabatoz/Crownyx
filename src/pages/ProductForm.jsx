@@ -180,7 +180,16 @@ export const ProductForm = () => {
         </h1>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+            const target = e.target;
+            if (target.type === 'submit' || target.type === 'button') return;
+            e.preventDefault();
+          }
+        }}
+      >
         <Card>
           <CardHeader>
             <div className="border-b border-gray-200 dark:border-gray-700">
