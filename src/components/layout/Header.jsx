@@ -1,4 +1,4 @@
-import { Moon, Sun, Search } from 'lucide-react';
+import { Moon, Sun, Search } from '../../icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useSidebarSearch } from '../../context/SidebarSearchContext';

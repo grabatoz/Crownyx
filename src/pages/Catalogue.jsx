@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Plus, Edit, Trash2, Upload, Image as ImageIcon, Video, Search, ChevronLeft, ChevronRight, FileSpreadsheet } from 'lucide-react';
+import { Plus, Edit, Trash2, Upload, Image as ImageIcon, Video, Search, ChevronLeft, ChevronRight, FileSpreadsheet } from '../icons';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { Input } from '../components/common/Input';
@@ -10,7 +10,6 @@ import { ConfirmModal } from '../components/common/ConfirmModal';
 import api from '../utils/api';
 import { apiEndpoints, API_URL } from '../config/api';
 import toast from 'react-hot-toast';
-import { parseExcelFile, mapRowsToCatalogue } from '../utils/excelParser';
 import { deleteMediaOnRemove } from '../utils/mediaUtils';
 
 const getMediaFullUrl = (path) => {
@@ -58,7 +57,6 @@ export const Catalogue = () => {
   // Bulk upload state
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [bulkFile, setBulkFile] = useState(null);
-  const [bulkPayloads, setBulkPayloads] = useState([]);
   const [bulkImporting, setBulkImporting] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
   const bulkInputRef = useRef(null);
@@ -247,12 +245,11 @@ export const Catalogue = () => {
 
   const openBulkUpload = () => {
     setBulkFile(null);
-    setBulkPayloads([]);
     setBulkResult(null);
     setBulkUploadOpen(true);
   };
 
-  const handleBulkFileChange = async (e) => {
+  const handleBulkFileChange = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -261,65 +258,39 @@ export const Catalogue = () => {
       toast.error('Please upload an Excel file (.xlsx or .xls)');
       return;
     }
-    try {
-      setBulkFile(file);
-      setBulkResult(null);
-      const { headers, rows } = await parseExcelFile(file);
-      if (!rows.length) {
-        toast.error('No data rows found in the file');
-        setBulkPayloads([]);
-        return;
-      }
-      const { payloads } = mapRowsToCatalogue(rows, headers);
-      setBulkPayloads(payloads);
-      toast.success(`Parsed ${rows.length} row(s). Review and click Import.`);
-    } catch (err) {
-      console.error('Excel parse error:', err);
-      toast.error('Failed to parse Excel file');
-      setBulkFile(null);
-      setBulkPayloads([]);
-    }
+    setBulkFile(file);
+    setBulkResult(null);
   };
 
   const handleBulkImport = async () => {
-    const toCreate = bulkPayloads.filter(
-      (p) => (p.title?.trim()) && (p.coverImage?.trim())
-    );
-    if (toCreate.length === 0) {
-      toast.error('No valid rows to import. Each row needs Title and Cover Image URL.');
+    if (!bulkFile) {
+      toast.error('Please select an Excel file first');
       return;
     }
     setBulkImporting(true);
     setBulkResult(null);
-    let created = 0;
-    const errors = [];
     try {
-      for (let i = 0; i < toCreate.length; i++) {
-        const payload = {
-          title: toCreate[i].title.trim(),
-          titleAr: toCreate[i].titleAr || undefined,
-          description: toCreate[i].description || undefined,
-          descriptionAr: toCreate[i].descriptionAr || undefined,
-          coverImage: toCreate[i].coverImage.trim(),
-          mediaType: toCreate[i].mediaType || 'image',
-          displayOrder: Number(toCreate[i].displayOrder) || 0,
-          isActive: toCreate[i].isActive !== false,
-        };
-        try {
-          await api.post(apiEndpoints.catalogue.create, payload);
-          created++;
-        } catch (err) {
-          errors.push({ row: i + 2, message: err.response?.data?.message || err.message || 'Failed' });
-        }
-      }
-      setBulkResult({ created, failed: errors.length, errors });
+      const formData = new FormData();
+      formData.append('file', bulkFile);
+      const res = await api.post(apiEndpoints.catalogue.bulkImport, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const data = res.data || {};
+      const created = data.created ?? 0;
+      const failed = data.failed ?? 0;
+      const errors = data.errors ?? [];
+      setBulkResult({ created, failed, errors });
       if (created > 0) {
         toast.success(`Imported ${created} catalogue item(s).`);
         refetch();
       }
-      if (errors.length > 0) {
-        toast.error(`${errors.length} row(s) failed. See details below.`);
+      if (failed > 0) {
+        toast.error(`${failed} row(s) failed. See details below.`);
       }
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Failed to import';
+      toast.error(msg);
+      setBulkResult({ created: 0, failed: 1, errors: [{ row: 1, message: msg }] });
     } finally {
       setBulkImporting(false);
     }
@@ -678,7 +649,7 @@ export const Catalogue = () => {
       >
         <div className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Upload an Excel file (.xlsx or .xls). First row = headers. Supported columns: <strong>Title</strong>, Title (Arabic), Description, Description (Arabic), Cover Image URL, Media Type, Display Order, Active.
+            Upload an Excel file (.xlsx or .xls). The backend will parse and import catalogue items. First row = headers. Supported columns: <strong>Title</strong>, Title (Arabic), Description, Cover Image URL, Media Type, Display Order, Active.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <input
@@ -696,63 +667,31 @@ export const Catalogue = () => {
               <Upload className="w-4 h-4" />
               {bulkFile ? bulkFile.name : 'Choose Excel file'}
             </Button>
+            <Button
+              onClick={handleBulkImport}
+              loading={bulkImporting}
+              disabled={bulkImporting || !bulkFile}
+            >
+              Upload and import
+            </Button>
           </div>
 
-          {bulkPayloads.length > 0 && (
-            <>
-              <div className="border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
-                <div className="max-h-64 overflow-auto">
-                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600 text-sm">
-                    <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
-                      <tr>
-                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">#</th>
-                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">Title</th>
-                        <th className="px-3 py-2 text-left font-medium text-gray-700 dark:text-gray-300">Valid</th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-600">
-                      {bulkPayloads.map((p, idx) => {
-                        const valid = (p.title?.trim()) && (p.coverImage?.trim());
-                        return (
-                          <tr key={`bulk-row-${idx}-${(p.title || '').slice(0, 20)}`} className={valid ? '' : 'bg-amber-50 dark:bg-amber-900/20'}>
-                            <td className="px-3 py-2 text-gray-600 dark:text-gray-400">{idx + 1}</td>
-                            <td className="px-3 py-2 font-medium text-gray-900 dark:text-gray-100 max-w-[200px] truncate" title={p.title}>{p.title || '—'}</td>
-                            <td className="px-3 py-2">{valid ? '✓' : 'Missing required'}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Rows with Title and Cover Image URL will be imported. Others are skipped.
-              </p>
-              {bulkResult && (
-                <div className="rounded-lg border border-gray-200 dark:border-gray-600 p-4 bg-gray-50 dark:bg-gray-800/50">
-                  <p className="font-medium text-gray-900 dark:text-gray-100">Result: {bulkResult.created} created, {bulkResult.failed} failed.</p>
-                  {bulkResult.errors?.length > 0 && (
-                    <ul className="mt-2 text-sm text-red-600 dark:text-red-400 list-disc list-inside">
-                      {bulkResult.errors.slice(0, 10).map((e) => (
-                        <li key={`err-${e.row}-${e.message}`}>Row {e.row}: {e.message}</li>
-                      ))}
-                      {bulkResult.errors.length > 10 && <li>… and {bulkResult.errors.length - 10} more</li>}
-                    </ul>
-                  )}
-                </div>
+          {bulkResult && (
+            <div className="rounded-lg border border-gray-200 dark:border-gray-600 p-4 bg-gray-50 dark:bg-gray-800/50">
+              <p className="font-medium text-gray-900 dark:text-gray-100">Result: {bulkResult.created} created, {bulkResult.failed} failed.</p>
+              {bulkResult.errors?.length > 0 && (
+                <ul className="mt-2 text-sm text-red-600 dark:text-red-400 list-disc list-inside">
+                  {bulkResult.errors.slice(0, 10).map((e) => (
+                    <li key={`err-${e.row}-${e.message}`}>Row {e.row}: {e.message}</li>
+                  ))}
+                  {bulkResult.errors.length > 10 && <li>… and {bulkResult.errors.length - 10} more</li>}
+                </ul>
               )}
-              <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" onClick={() => setBulkUploadOpen(false)}>Close</Button>
-                <Button
-                  onClick={handleBulkImport}
-                  loading={bulkImporting}
-                  disabled={bulkImporting || bulkPayloads.filter((p) => (p.title?.trim()) && (p.coverImage?.trim())).length === 0}
-                >
-                  Import {bulkPayloads.filter((p) => (p.title?.trim()) && (p.coverImage?.trim())).length} item(s)
-                </Button>
-              </div>
-            </>
+            </div>
           )}
+          <div className="flex justify-end pt-2">
+            <Button variant="outline" onClick={() => setBulkUploadOpen(false)}>Close</Button>
+          </div>
         </div>
       </Modal>
     </div>

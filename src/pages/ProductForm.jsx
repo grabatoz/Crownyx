@@ -9,7 +9,7 @@ import { Select } from '../components/common/Select';
 import { Textarea } from '../components/common/Textarea';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/common/Card';
 import { ImageUpload } from '../components/common/ImageUpload';
-import { RichTextEditor } from '../components/products/RichTextEditor';
+import { SimpleRichTextEditor } from '../components/products/SimpleRichTextEditor';
 import api from '../utils/api';
 import { apiEndpoints } from '../config/api';
 import toast from 'react-hot-toast';
@@ -312,7 +312,7 @@ export const ProductForm = () => {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Detailed Description
                 </label>
-                <RichTextEditor
+                <SimpleRichTextEditor
                   value={detailedDescription}
                   onChange={setDetailedDescription}
                 />

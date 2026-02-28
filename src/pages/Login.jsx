@@ -5,7 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import toast, { Toaster } from 'react-hot-toast';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from '../icons';
 import crownExcelLogo from '../assets/crown_excel_logo.png';
 import landscapeLogo from '../assets/original color landscape.png';
 

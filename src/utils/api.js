@@ -154,6 +154,9 @@ const createMockApi = () => {
         if (path === apiEndpoints.products.create) {
           return mockApi.createProduct(data);
         }
+        if (path === apiEndpoints.products.bulkImport) {
+          return { data: { created: 0, failed: 0, errors: [] } };
+        }
         
         // Categories
         if (path === apiEndpoints.categories.create) {
@@ -163,6 +166,10 @@ const createMockApi = () => {
         // Media upload
         if (path === apiEndpoints.media.upload) {
           return mockApi.uploadMedia(data);
+        }
+
+        if (path === apiEndpoints.catalogue.bulkImport) {
+          return { data: { created: 0, failed: 0, errors: [] } };
         }
 
         // Carousel create
@@ -176,6 +183,9 @@ const createMockApi = () => {
           mockCarouselSlides.push(slide);
           mockCarouselSlides.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
           return { data: slide };
+        }
+        if (path === apiEndpoints.carousel.bulkImport) {
+          return { data: { created: 0, failed: 0, errors: [] } };
         }
 
         // Translations

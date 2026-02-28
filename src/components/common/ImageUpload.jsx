@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Upload, X, Image as ImageIcon, Loader2 } from 'lucide-react';
+import { Upload, X, Image as ImageIcon, Loader2 } from '../../icons';
 import { cn } from '../../utils/cn';
 import api from '../../utils/api';
 import { apiEndpoints, API_URL } from '../../config/api';

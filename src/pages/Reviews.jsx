@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Check, X, Trash2, Plus, Edit, Image as ImageIcon, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, X, Trash2, Plus, Edit, Image as ImageIcon, Search, ChevronLeft, ChevronRight } from '../icons';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { Input } from '../components/common/Input';

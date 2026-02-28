@@ -10,7 +10,7 @@ import {
   BookOpen,
   Palette,
   Users,
-} from 'lucide-react';
+} from '../../icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSidebarSearch } from '../../context/SidebarSearchContext';

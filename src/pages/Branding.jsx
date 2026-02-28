@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Upload, Loader2, Image, Menu, Star, Store, Plus, Trash2, FileText } from 'lucide-react';
+import { Upload, Loader2, Image, Menu, Star, Store, Plus, Trash2, FileText } from '../icons';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { Input } from '../components/common/Input';

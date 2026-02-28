@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Package, MessageSquare, Activity, LayoutList, BookOpen, BarChart2, Users, Eye, MousePointer, Globe } from 'lucide-react';
+import { Package, MessageSquare, Activity, LayoutList, BookOpen, BarChart2, Users, Eye, MousePointer, Globe } from '../icons';
 import { Card, CardContent } from '../components/common/Card';
 import api from '../utils/api';
 import { apiEndpoints } from '../config/api';

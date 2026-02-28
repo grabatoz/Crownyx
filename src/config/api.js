@@ -63,6 +63,7 @@ export const apiEndpoints = {
     update: (id) => `/carousel/slides/${id}`,
     delete: (id) => `/carousel/slides/${id}`,
     reorder: '/carousel/slides/reorder',
+    bulkImport: '/carousel/slides/bulk-import',
   },
   activity: {
     list: '/activity',
