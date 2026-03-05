@@ -360,7 +360,7 @@ export const Catalogue = () => {
           <table className="min-w-[700px] w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead className="bg-gray-50 dark:bg-gray-800">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider w-24">Media</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider w-36">Media</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider min-w-[140px]">Title</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider min-w-[100px]">Title (عربي)</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider min-w-[120px] max-w-[200px]">Description</th>
@@ -390,7 +390,7 @@ export const Catalogue = () => {
                 displayItems.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                     <td className="px-4 py-3">
-                      <div className="w-16 h-12 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700 flex items-center justify-center shrink-0 border border-gray-200 dark:border-gray-600">
+                      <div className="w-32 h-28 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700 flex items-center justify-center shrink-0 border border-gray-200 dark:border-gray-600">
                         {item.mediaType === 'video' ? (
                           <Video className="w-6 h-6 text-gray-400" />
                         ) : item.coverImage ? (
@@ -493,84 +493,110 @@ export const Catalogue = () => {
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">
             <span className="text-red-600 dark:text-red-400 font-medium">*</span> Required: Title, Media (image/GIF/video). All other fields are optional.
           </p>
-          <div className="space-y-4">
-            <Input
-              label="Title (required)"
-              value={formData.title}
-              onChange={(e) => { setFormData({ ...formData, title: e.target.value }); setFieldErrors((prev) => ({ ...prev, title: undefined })); }}
-              placeholder="e.g. 2026 Product Catalogue"
-              required
-              error={fieldErrors.title}
-              aria-invalid={!!fieldErrors.title}
-            />
-            <Textarea
-              label="Description (optional)"
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="A brief description of this catalogue"
-              rows={3}
-            />
-          </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
-            <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-4">Arabic (عربي)</h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
               <Input
-                label="Title (Arabic) (optional)"
-                value={formData.titleAr}
-                onChange={(e) => setFormData({ ...formData, titleAr: e.target.value })}
-                placeholder="e.g. كتالوج المنتجات 2026"
-                dir="rtl"
+                label="Title (required)"
+                value={formData.title}
+                onChange={(e) => { setFormData({ ...formData, title: e.target.value }); setFieldErrors((prev) => ({ ...prev, title: undefined })); }}
+                placeholder="e.g. 2026 Product Catalogue"
+                required
+                error={fieldErrors.title}
+                aria-invalid={!!fieldErrors.title}
               />
               <Textarea
-                label="Description (Arabic) (optional)"
-                value={formData.descriptionAr}
-                onChange={(e) => setFormData({ ...formData, descriptionAr: e.target.value })}
-                placeholder="وصف مختصر لهذا الكتالوج"
+                label="Description (optional)"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="A brief description of this catalogue"
                 rows={3}
-                dir="rtl"
               />
-            </div>
-          </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
-            <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-3">Media — Image, GIF, or Video (required)</h4>
-            <div className="flex flex-wrap gap-2 items-center">
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/*,.gif,video/mp4,video/quicktime"
-                onChange={handleCoverUpload}
-                className="hidden"
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
+                <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-4">Arabic (عربي)</h4>
+                <div className="space-y-4">
+                  <Input
+                    label="Title (Arabic) (optional)"
+                    value={formData.titleAr}
+                    onChange={(e) => setFormData({ ...formData, titleAr: e.target.value })}
+                    placeholder="e.g. كتالوج المنتجات 2026"
+                    dir="rtl"
+                  />
+                  <Textarea
+                    label="Description (Arabic) (optional)"
+                    value={formData.descriptionAr}
+                    onChange={(e) => setFormData({ ...formData, descriptionAr: e.target.value })}
+                    placeholder="وصف مختصر لهذا الكتالوج"
+                    rows={3}
+                    dir="rtl"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
+                <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-3">Media — Image, GIF, or Video (required)</h4>
+                <div className="flex flex-wrap gap-2 items-center">
+                  <input
+                    ref={coverInputRef}
+                    type="file"
+                    accept="image/*,.gif,video/mp4,video/quicktime"
+                    onChange={handleCoverUpload}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => coverInputRef.current?.click()}
+                    disabled={uploadingCover}
+                  >
+                    <Upload className="w-4 h-4" />
+                    {uploadingCover ? 'Uploading…' : 'Upload image, GIF or video'}
+                  </Button>
+                  <span className="text-sm text-gray-500 dark:text-gray-400">or paste URL below</span>
+                </div>
+                <Input
+                  label="Media URL (required)"
+                  className="mt-2"
+                  value={formData.coverImage}
+                  onChange={(e) => { setFormData({ ...formData, coverImage: e.target.value }); setFieldErrors((prev) => ({ ...prev, coverImage: undefined })); }}
+                  placeholder="https://... or /uploads/..."
+                  error={fieldErrors.coverImage}
+                  aria-invalid={!!fieldErrors.coverImage}
+                />
+              </div>
+
+              <Input
+                label="Display order (optional)"
+                type="number"
+                min={0}
+                value={formData.displayOrder}
+                onChange={(e) => setFormData({ ...formData, displayOrder: e.target.value })}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => coverInputRef.current?.click()}
-                disabled={uploadingCover}
-              >
-                <Upload className="w-4 h-4" />
-                {uploadingCover ? 'Uploading…' : 'Upload image, GIF or video'}
-              </Button>
-              <span className="text-sm text-gray-500 dark:text-gray-400">or paste URL below</span>
+
+              <div>
+                <label htmlFor="catalogue-active" className="flex items-center gap-2">
+                  <input
+                    id="catalogue-active"
+                    type="checkbox"
+                    checked={formData.isActive}
+                    onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                    className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                  />
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Active (show on website)</span>
+                </label>
+              </div>
             </div>
-            <Input
-              label="Media URL (required)"
-              className="mt-2"
-              value={formData.coverImage}
-              onChange={(e) => { setFormData({ ...formData, coverImage: e.target.value }); setFieldErrors((prev) => ({ ...prev, coverImage: undefined })); }}
-              placeholder="https://... or /uploads/..."
-              error={fieldErrors.coverImage}
-              aria-invalid={!!fieldErrors.coverImage}
-            />
-            {formData.coverImage && (
-              <div className="mt-2 flex items-start gap-2">
-                <div className="rounded overflow-hidden bg-gray-100 dark:bg-gray-700 max-w-xs flex-1">
+
+            <div className="min-h-[200px]">
+              <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-3">Media preview</h4>
+              {formData.coverImage ? (
+                <div className="relative group h-full min-h-[200px] border-2 border-dashed rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
                   {formData.mediaType === 'video' ? (
                     <video
                       src={getMediaFullUrl(formData.coverImage)}
-                      className="w-full h-24 object-cover"
+                      className="w-full h-full min-h-[200px] object-contain"
                       muted
                       playsInline
                     />
@@ -578,46 +604,31 @@ export const Catalogue = () => {
                     <img
                       src={getMediaFullUrl(formData.coverImage)}
                       alt="Media preview"
-                      className="w-full h-24 object-cover"
+                      className="w-full h-full min-h-[200px] object-contain"
                     />
                   )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="absolute top-2 right-2 text-red-600 bg-white/90 dark:bg-gray-800/90 hover:bg-white dark:hover:bg-gray-800"
+                    onClick={async () => {
+                      await deleteMediaOnRemove(formData.coverImageId ? { id: formData.coverImageId, url: formData.coverImage } : formData.coverImage);
+                      setFormData((prev) => ({ ...prev, coverImage: '', coverImageId: null }));
+                      setFieldErrors((prev) => ({ ...prev, coverImage: undefined }));
+                    }}
+                  >
+                    Remove
+                  </Button>
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-red-600 shrink-0"
-                  onClick={async () => {
-                    await deleteMediaOnRemove(formData.coverImageId ? { id: formData.coverImageId, url: formData.coverImage } : formData.coverImage);
-                    setFormData((prev) => ({ ...prev, coverImage: '', coverImageId: null }));
-                    setFieldErrors((prev) => ({ ...prev, coverImage: undefined }));
-                  }}
-                >
-                  Remove
-                </Button>
-              </div>
-            )}
-          </div>
-
-          <Input
-            label="Display order (optional)"
-            type="number"
-            min={0}
-            value={formData.displayOrder}
-            onChange={(e) => setFormData({ ...formData, displayOrder: e.target.value })}
-          />
-
-          <div>
-            <label htmlFor="catalogue-active" className="flex items-center gap-2">
-              <input
-                id="catalogue-active"
-                type="checkbox"
-                checked={formData.isActive}
-                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-              />
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Active (show on website)</span>
-            </label>
+              ) : (
+                <div className="h-full min-h-[200px] border-2 border-dashed rounded-lg flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-800/50 text-gray-500 dark:text-gray-400">
+                  <ImageIcon className="h-12 w-12 mb-2" />
+                  <p className="text-sm">No media uploaded</p>
+                  <p className="text-xs mt-1">Upload or paste URL on the left</p>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-6 mt-6 border-t border-gray-200 dark:border-gray-700">

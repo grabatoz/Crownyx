@@ -46,7 +46,6 @@ export const ProductForm = () => {
     handleSubmit,
     formState: { errors },
     setValue,
-    watch,
   } = useForm({
     resolver: yupResolver(productSchema),
     defaultValues: {
@@ -376,40 +375,6 @@ export const ProductForm = () => {
                 {featureDetails.map((detail, index) => (
                   <Card key={`fd-${index}-${detail.mode}`} className="p-4">
                     <div className="space-y-4">
-                      <Select
-                        label="Mode"
-                        value={detail.mode || 'imageText'}
-                        onChange={(e) => {
-                          const newDetails = [...featureDetails];
-                          newDetails[index] = { ...newDetails[index], mode: e.target.value };
-                          setFeatureDetails(newDetails);
-                        }}
-                      >
-                        <option value="imageText">Image + Text + Description</option>
-                        <option value="imageOnly">Image only</option>
-                      </Select>
-                      {(detail.mode || 'imageText') === 'imageText' && (
-                        <>
-                          <Input
-                            placeholder="Title"
-                            value={detail.title}
-                            onChange={(e) => {
-                              const newDetails = [...featureDetails];
-                              newDetails[index].title = e.target.value;
-                              setFeatureDetails(newDetails);
-                            }}
-                          />
-                          <Textarea
-                            placeholder="Description"
-                            value={detail.description}
-                            onChange={(e) => {
-                              const newDetails = [...featureDetails];
-                              newDetails[index].description = e.target.value;
-                              setFeatureDetails(newDetails);
-                            }}
-                          />
-                        </>
-                      )}
                       <ImageUpload
                         value={detail.image ? [detail.image] : []}
                         onChange={(val) => {
@@ -418,6 +383,45 @@ export const ProductForm = () => {
                           setFeatureDetails(newDetails);
                         }}
                         multiple={false}
+                        splitLayout={true}
+                        leftSlot={
+                          <>
+                            <Select
+                              label="Mode"
+                              value={detail.mode || 'imageText'}
+                              onChange={(e) => {
+                                const newDetails = [...featureDetails];
+                                newDetails[index] = { ...newDetails[index], mode: e.target.value };
+                                setFeatureDetails(newDetails);
+                              }}
+                            >
+                              <option value="imageText">Image + Text + Description</option>
+                              <option value="imageOnly">Image only</option>
+                            </Select>
+                            {(detail.mode || 'imageText') === 'imageText' && (
+                              <>
+                                <Input
+                                  placeholder="Title"
+                                  value={detail.title}
+                                  onChange={(e) => {
+                                    const newDetails = [...featureDetails];
+                                    newDetails[index].title = e.target.value;
+                                    setFeatureDetails(newDetails);
+                                  }}
+                                />
+                                <Textarea
+                                  placeholder="Description"
+                                  value={detail.description}
+                                  onChange={(e) => {
+                                    const newDetails = [...featureDetails];
+                                    newDetails[index].description = e.target.value;
+                                    setFeatureDetails(newDetails);
+                                  }}
+                                />
+                              </>
+                            )}
+                          </>
+                        }
                       />
                       <Button
                         type="button"

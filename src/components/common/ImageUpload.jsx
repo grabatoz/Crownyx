@@ -29,7 +29,49 @@ const fromItem = (item) => {
   return item.id ? { id: item.id, url: item.url } : item.url;
 };
 
-export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1024 * 1024, accept = 'image/*' }) => {
+const uploadZoneContent = ({ uploading, fileInputRef, maxSize, handleFiles, handleDrag, handleDrop, dragActive }) => (
+  <div
+    className={cn(
+      'border-2 border-dashed rounded-lg p-6 text-center transition-colors min-h-[200px] flex flex-col items-center justify-center',
+      dragActive
+        ? 'border-primary-500 bg-primary-50 dark:bg-primary-900'
+        : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
+    )}
+    onDragEnter={handleDrag}
+    onDragLeave={handleDrag}
+    onDragOver={handleDrag}
+    onDrop={handleDrop}
+  >
+    {uploading ? (
+      <>
+        <Loader2 className="mx-auto h-10 w-10 text-primary-500 animate-spin" />
+        <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">Uploading…</p>
+      </>
+    ) : (
+      <>
+        <ImageIcon className="mx-auto h-12 w-12 text-gray-400" />
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="btn btn-primary"
+          >
+            <Upload className="w-4 h-4" />
+            Choose Files
+          </button>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            or drag and drop
+          </p>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
+            PNG, JPG, GIF up to {maxSize / 1024 / 1024}MB
+          </p>
+        </div>
+      </>
+    )}
+  </div>
+);
+
+export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1024 * 1024, accept = 'image/*', splitLayout = false, leftSlot = null }) => {
   const normalizeValue = (val) => {
     if (!val) return [];
     if (Array.isArray(val)) {
@@ -125,8 +167,84 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
     onChange(multiple ? newPreviews.map(fromItem) : (newPreviews[0] ? fromItem(newPreviews[0]) : null));
   };
 
+  const uploadZone = uploadZoneContent({
+    uploading,
+    fileInputRef,
+    maxSize,
+    handleFiles,
+    handleDrag,
+    handleDrop,
+    dragActive,
+  });
+
+  if (splitLayout && !multiple) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={accept}
+          multiple={multiple}
+          onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
+          className="hidden"
+        />
+        <div className="space-y-4">
+          {leftSlot}
+          {uploadZone}
+        </div>
+        <div className="min-h-[200px]">
+          {previews.length > 0 ? (
+            <div className="relative group h-full min-h-[200px] border-2 border-dashed rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
+              <img
+                src={typeof previews[0] === 'string' ? previews[0] : previews[0]?.url}
+                alt="Preview"
+                className="w-full h-full min-h-[200px] object-contain"
+              />
+              <button
+                type="button"
+                onClick={() => removeImage(0)}
+                disabled={removingIndex === 0}
+                className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-70"
+                title="Remove image"
+              >
+                {removingIndex === 0 ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={cn(
+                'w-full border-2 border-dashed rounded-lg p-6 text-center transition-colors min-h-[200px] flex flex-col items-center justify-center cursor-pointer bg-transparent',
+                dragActive
+                  ? 'border-primary-500 bg-primary-50 dark:bg-primary-900'
+                  : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
+              )}
+              onDragEnter={handleDrag}
+              onDragLeave={handleDrag}
+              onDragOver={handleDrag}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <ImageIcon className="mx-auto h-12 w-12 text-gray-400" />
+              <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">No image uploaded</p>
+              <p className="mt-1 text-xs text-gray-500">Drop image here or upload from left</p>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
+        className="hidden"
+      />
       <div
         className={cn(
           'border-2 border-dashed rounded-lg p-8 text-center transition-colors',
@@ -139,14 +257,6 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
         onDragOver={handleDrag}
         onDrop={handleDrop}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={accept}
-          multiple={multiple}
-          onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
-          className="hidden"
-        />
         {uploading ? (
           <div className="py-4">
             <Loader2 className="mx-auto h-10 w-10 text-primary-500 animate-spin" />
@@ -185,7 +295,7 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
                 <img
                   src={url}
                   alt={`Preview ${index + 1}`}
-                  className={cn('w-full h-32 object-cover rounded-lg', isRemoving && 'opacity-50')}
+                  className={cn('w-full h-48 min-h-48 object-contain bg-gray-100 dark:bg-gray-800 rounded-lg', isRemoving && 'opacity-50')}
                 />
                 <button
                   type="button"
