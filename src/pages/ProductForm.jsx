@@ -38,7 +38,7 @@ export const ProductForm = () => {
   const [activeTab, setActiveTab] = useState('basic');
   const [images, setImages] = useState([]);
   const [detailedDescription, setDetailedDescription] = useState('');
-  const [specifications, setSpecifications] = useState([{ label: '', value: '' }]);
+  const [specifications, setSpecifications] = useState(['']);
   const [keyFeatures, setKeyFeatures] = useState([{ label: '', value: '' }]);
   const [featureDetails, setFeatureDetails] = useState([{ mode: 'imageText', title: '', description: '', image: '' }]);
 
@@ -89,7 +89,11 @@ export const ProductForm = () => {
       
       setImages(product.images || []);
       setDetailedDescription(product.detailedDescription || '');
-      setSpecifications(product.keyFeatures?.length ? product.keyFeatures.map((kf) => ({ label: kf.label || '', value: kf.value || '' })) : [{ label: '', value: '' }]);
+      setSpecifications(
+        product.keyFeatures?.length
+          ? product.keyFeatures.map((kf) => (typeof kf === 'string' ? kf : kf?.value ?? ''))
+          : ['']
+      );
       setKeyFeatures(product.specifications?.length ? product.specifications.map((s) => ({ label: s.label || '', value: s.value || '' })) : [{ label: '', value: '' }]);
       setFeatureDetails(product.featureDetails?.length ? product.featureDetails.map((fd) => ({ mode: fd.mode || 'imageText', title: fd.title || '', description: fd.description || '', image: fd.image || '' })) : [{ mode: 'imageText', title: '', description: '', image: '' }]);
     } catch (error) {
@@ -103,7 +107,7 @@ export const ProductForm = () => {
   const onSubmit = async (data) => {
     try {
       setLoading(true);
-      const filteredSpecs = specifications.filter((s) => s.label && s.value);
+      const filteredSpecs = specifications.filter((s) => typeof s === 'string' && s.trim());
       const filteredKeyFeatures = keyFeatures.filter((k) => k.label && k.value);
       const filteredFeatureDetails = featureDetails.filter((f) => {
         if (f.mode === 'imageOnly') return !!(f.image && (typeof f.image === 'string' ? f.image : f.image?.url));
@@ -129,7 +133,7 @@ export const ProductForm = () => {
         ),
         specs: filteredKeyFeatures.map((k) => `${k.label}:${k.value}`),
         specifications: filteredKeyFeatures.map((k, i) => ({ label: k.label, value: k.value, order: i })),
-        keyFeatures: filteredSpecs.map((s, i) => ({ label: s.label, value: s.value, order: i })),
+        keyFeatures: filteredSpecs.map((s) => (typeof s === 'string' ? s.trim() : (s?.value ?? '').trim())),
         featureDetails: filteredFeatureDetails.map((f, i) => ({
           mode: f.mode || 'imageText',
           title: f.mode === 'imageOnly' ? null : (f.title || null),
@@ -334,41 +338,34 @@ export const ProductForm = () => {
 
             {activeTab === 'specs' && (
               <div className="space-y-4">
-                {specifications.map((spec, index) => (
-                  <div key={index} className="grid grid-cols-2 gap-4">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Add key features or highlights (e.g. &quot;ANSI certified&quot;, &quot;UV resistant&quot;). One feature per line.
+                </p>
+                {specifications.map((item, index) => (
+                  <div key={index} className="flex gap-2">
                     <Input
-                      placeholder="Label"
-                      value={spec.label}
+                      placeholder="e.g. ANSI Z89.1 certified"
+                      value={typeof item === 'string' ? item : item?.value ?? ''}
                       onChange={(e) => {
                         const newSpecs = [...specifications];
-                        newSpecs[index].label = e.target.value;
+                        newSpecs[index] = e.target.value;
                         setSpecifications(newSpecs);
                       }}
+                      className="flex-1"
                     />
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="Value"
-                        value={spec.value}
-                        onChange={(e) => {
-                          const newSpecs = [...specifications];
-                          newSpecs[index].value = e.target.value;
-                          setSpecifications(newSpecs);
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        variant="danger"
-                        onClick={() => setSpecifications(specifications.filter((_, i) => i !== index))}
-                      >
-                        Remove
-                      </Button>
-                    </div>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      onClick={() => setSpecifications(specifications.filter((_, i) => i !== index))}
+                    >
+                      Remove
+                    </Button>
                   </div>
                 ))}
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => setSpecifications([...specifications, { label: '', value: '' }])}
+                  onClick={() => setSpecifications([...specifications, ''])}
                 >
                   Add Key Feature
                 </Button>
