@@ -36,6 +36,7 @@ export const ProductForm = () => {
   const [catalogues, setCatalogues] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
+  const [suppressSubmit, setSuppressSubmit] = useState(false);
   const [images, setImages] = useState([]);
   const [detailedDescription, setDetailedDescription] = useState('');
   const [specifications, setSpecifications] = useState(['']);
@@ -173,7 +174,14 @@ export const ProductForm = () => {
   const isLastTab = currentTabIndex === tabs.length - 1;
 
   const goNext = () => {
-    if (!isLastTab) setActiveTab(tabs[currentTabIndex + 1].id);
+    if (!isLastTab) {
+      const nextTab = tabs[currentTabIndex + 1];
+      setActiveTab(nextTab.id);
+      if (currentTabIndex + 1 === tabs.length - 1) {
+        setSuppressSubmit(true);
+        setTimeout(() => setSuppressSubmit(false), 300);
+      }
+    }
   };
 
   const goPrev = () => {
@@ -189,7 +197,7 @@ export const ProductForm = () => {
       </div>
 
       <form
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={suppressSubmit ? (e) => e.preventDefault() : handleSubmit(onSubmit)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
             const target = e.target;
@@ -320,6 +328,7 @@ export const ProductForm = () => {
                   value={images}
                   onChange={setImages}
                   multiple={true}
+                  acceptVideo={true}
                 />
               </div>
             )}
@@ -432,6 +441,7 @@ export const ProductForm = () => {
                         }}
                         multiple={false}
                         splitLayout={true}
+                        acceptVideo={true}
                         leftSlot={
                           <>
                             <Select

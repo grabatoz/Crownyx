@@ -8,8 +8,8 @@ import {
   X,
   LayoutList,
   BookOpen,
-  Palette,
   Users,
+  Settings,
 } from '../../icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -25,7 +25,7 @@ const menuItems = [
   { path: '/catalogue', icon: BookOpen, label: 'Catalogue' },
   { path: '/products', icon: Package, label: 'Products' },
   { path: '/reviews', icon: MessageSquare, label: 'Reviews' },
-  { path: '/branding', icon: Palette, label: 'Site Settings', adminOnly: true },
+  { path: '/branding', icon: Settings, label: 'Site Settings', adminOnly: true },
   { path: '/users', icon: Users, label: 'Users', adminOnly: true },
 ];
 
@@ -83,7 +83,11 @@ export const Sidebar = () => {
                       )
                     }
                   >
-                    <Icon className="w-5 h-5" />
+                    {item.customIcon ? (
+                      <img src={item.customIcon} alt="" className="w-5 h-5 object-contain" />
+                    ) : (
+                      <Icon className="w-5 h-5" />
+                    )}
                     <span>{item.label}</span>
                   </NavLink>
                 );

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Upload, Loader2, Image, Menu, Star, Store, Plus, Trash2, FileText } from '../icons';
+import { Upload, Loader2, Image, Menu, Star, Plus, Trash2, FileText, Store } from '../icons';
+import crownyxIcon from '../assets/crownyx.svg';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { Input } from '../components/common/Input';
@@ -85,6 +86,8 @@ export const Branding = () => {
     navbarIconColor: '#1f2937',
     whyChooseTitle: 'Why Choose Our Products',
     whyChooseSubtitle: 'Discover what makes our products stand out from the competition.',
+    whyChooseTitleAr: '',
+    whyChooseSubtitleAr: '',
     whyChooseFeatures: defaultWhyChooseFeatures(),
     stores: [],
     brochure: '',
@@ -116,6 +119,8 @@ export const Branding = () => {
         navbarIconColor: data.navbarIconColor ?? '#1f2937',
         whyChooseTitle: data.whyChooseTitle ?? 'Why Choose Our Products',
         whyChooseSubtitle: data.whyChooseSubtitle ?? 'Discover what makes our products stand out from the competition.',
+        whyChooseTitleAr: data.whyChooseTitleAr ?? '',
+        whyChooseSubtitleAr: data.whyChooseSubtitleAr ?? '',
         whyChooseFeatures: features.length >= 4 ? features : [...features, ...defaultWhyChooseFeatures().slice(features.length, 4)],
         stores: Array.isArray(data.stores) && data.stores.length > 0
           ? data.stores.map((s) => ({
@@ -292,6 +297,8 @@ export const Branding = () => {
         navbarIconColor: formData.navbarIconColor || null,
         whyChooseTitle: formData.whyChooseTitle || null,
         whyChooseSubtitle: formData.whyChooseSubtitle || null,
+        whyChooseTitleAr: formData.whyChooseTitleAr || null,
+        whyChooseSubtitleAr: formData.whyChooseSubtitleAr || null,
         whyChooseFeatures: formData.whyChooseFeatures || null,
         stores: formData.stores || null,
         brochure: formData.brochure || null,
@@ -354,7 +361,7 @@ export const Branding = () => {
 
       <div className="border-b border-gray-200 dark:border-gray-700">
         <nav className="flex gap-1" aria-label="Site settings tabs">
-          {tabs.map(({ id, label, icon: Icon }) => (
+          {tabs.map(({ id, label, icon: Icon, customIcon }) => (
             <button
               key={id}
               type="button"
@@ -365,7 +372,11 @@ export const Branding = () => {
                   : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              {customIcon ? (
+                <img src={customIcon} alt="" className="w-4 h-4 object-contain" />
+              ) : (
+                <Icon className="w-4 h-4" />
+              )}
               {label}
             </button>
           ))}
@@ -653,11 +664,24 @@ export const Branding = () => {
               onChange={(e) => setFormData((prev) => ({ ...prev, whyChooseTitle: e.target.value }))}
               placeholder="Why Choose Our Products"
             />
+            <Input
+              label="Section title (Arabic)"
+              value={formData.whyChooseTitleAr || ''}
+              onChange={(e) => setFormData((prev) => ({ ...prev, whyChooseTitleAr: e.target.value }))}
+              placeholder="لماذا تختار منتجاتنا"
+            />
             <Textarea
               label="Section subtitle"
               value={formData.whyChooseSubtitle}
               onChange={(e) => setFormData((prev) => ({ ...prev, whyChooseSubtitle: e.target.value }))}
               placeholder="Discover what makes our products stand out from the competition."
+              rows={2}
+            />
+            <Textarea
+              label="Section subtitle (Arabic)"
+              value={formData.whyChooseSubtitleAr || ''}
+              onChange={(e) => setFormData((prev) => ({ ...prev, whyChooseSubtitleAr: e.target.value }))}
+              placeholder="اكتشف ما يجعل منتجاتنا تبرز من المنافسة."
               rows={2}
             />
 
@@ -688,11 +712,24 @@ export const Branding = () => {
                       onChange={(e) => setWhyChooseFeature(index, 'title', e.target.value)}
                       placeholder="e.g. Advanced Technology"
                     />
+                    <Input
+                      label="Title (Arabic)"
+                      value={feature.titleAr || ''}
+                      onChange={(e) => setWhyChooseFeature(index, 'titleAr', e.target.value)}
+                      placeholder="e.g. تقنية متقدمة"
+                    />
                     <Textarea
                       label="Description"
                       value={feature.description || ''}
                       onChange={(e) => setWhyChooseFeature(index, 'description', e.target.value)}
                       placeholder="Short description"
+                      rows={2}
+                    />
+                    <Textarea
+                      label="Description (Arabic)"
+                      value={feature.descriptionAr || ''}
+                      onChange={(e) => setWhyChooseFeature(index, 'descriptionAr', e.target.value)}
+                      placeholder="وصف قصير"
                       rows={2}
                     />
                   </div>
@@ -799,8 +836,8 @@ export const Branding = () => {
                         selectedStoreIndex === index ? 'bg-primary-50 dark:bg-primary-900/20 border-l-4 border-l-primary-500' : ''
                       }`}
                     >
-                      <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-600 flex items-center justify-center">
-                        <Store className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                      <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-600 flex items-center justify-center p-1.5">
+                        <img src={crownyxIcon} alt="" className="w-full h-full object-contain" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-gray-900 dark:text-gray-100 truncate">{store.brandName || 'Unnamed'}</p>

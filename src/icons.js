@@ -31,6 +31,7 @@ export { default as Package } from 'lucide-react/dist/esm/icons/package';
 export { default as Palette } from 'lucide-react/dist/esm/icons/palette';
 export { default as Plus } from 'lucide-react/dist/esm/icons/plus';
 export { default as Search } from 'lucide-react/dist/esm/icons/search';
+export { default as Settings } from 'lucide-react/dist/esm/icons/settings';
 export { default as Star } from 'lucide-react/dist/esm/icons/star';
 export { default as Store } from 'lucide-react/dist/esm/icons/store';
 export { default as Sun } from 'lucide-react/dist/esm/icons/sun';

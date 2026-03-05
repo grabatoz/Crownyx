@@ -29,7 +29,13 @@ const fromItem = (item) => {
   return item.id ? { id: item.id, url: item.url } : item.url;
 };
 
-const uploadZoneContent = ({ uploading, fileInputRef, maxSize, handleFiles, handleDrag, handleDrop, dragActive }) => (
+const isVideoUrl = (url) => {
+  if (!url || typeof url !== 'string') return false;
+  const u = url.toLowerCase();
+  return /\.(mp4|webm|ogg|mov)(\?|$)/i.test(u) || u.includes('/video/');
+};
+
+const uploadZoneContent = ({ uploading, fileInputRef, maxSize, handleFiles, handleDrag, handleDrop, dragActive, allowVideo }) => (
   <div
     className={cn(
       'border-2 border-dashed rounded-lg p-6 text-center transition-colors min-h-[200px] flex flex-col items-center justify-center',
@@ -63,7 +69,7 @@ const uploadZoneContent = ({ uploading, fileInputRef, maxSize, handleFiles, hand
             or drag and drop
           </p>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-            PNG, JPG, GIF up to {maxSize / 1024 / 1024}MB
+            {allowVideo ? 'PNG, JPG, GIF, MP4, WebM (images 5MB, videos 50MB)' : `PNG, JPG, GIF up to ${maxSize / 1024 / 1024}MB`}
           </p>
         </div>
       </>
@@ -71,7 +77,10 @@ const uploadZoneContent = ({ uploading, fileInputRef, maxSize, handleFiles, hand
   </div>
 );
 
-export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1024 * 1024, accept = 'image/*', splitLayout = false, leftSlot = null }) => {
+
+export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1024 * 1024, videoMaxSize = 50 * 1024 * 1024, accept, acceptVideo = false, splitLayout = false, leftSlot = null }) => {
+  const resolvedAccept = accept ?? (acceptVideo ? 'image/*,video/*' : 'image/*');
+  const effectiveMaxSize = (file) => (acceptVideo && file?.type?.startsWith('video/') ? videoMaxSize : maxSize);
   const normalizeValue = (val) => {
     if (!val) return [];
     if (Array.isArray(val)) {
@@ -93,8 +102,9 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
   const handleFiles = async (files) => {
     const fileArray = Array.from(files);
     const validFiles = fileArray.filter((file) => {
-      if (file.size > maxSize) {
-        toast.error(`File ${file.name} is too large. Max size is ${maxSize / 1024 / 1024}MB`);
+      const limit = effectiveMaxSize(file);
+      if (file.size > limit) {
+        toast.error(`File ${file.name} is too large. Max size is ${limit / 1024 / 1024}MB`);
         return false;
       }
       return true;
@@ -170,11 +180,12 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
   const uploadZone = uploadZoneContent({
     uploading,
     fileInputRef,
-    maxSize,
+    maxSize: acceptVideo ? videoMaxSize : maxSize,
     handleFiles,
     handleDrag,
     handleDrop,
     dragActive,
+    allowVideo: acceptVideo,
   });
 
   if (splitLayout && !multiple) {
@@ -183,7 +194,7 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
         <input
           ref={fileInputRef}
           type="file"
-          accept={accept}
+          accept={resolvedAccept}
           multiple={multiple}
           onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
           className="hidden"
@@ -195,11 +206,21 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
         <div className="min-h-[200px]">
           {previews.length > 0 ? (
             <div className="relative group h-full min-h-[200px] border-2 border-dashed rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
-              <img
-                src={typeof previews[0] === 'string' ? previews[0] : previews[0]?.url}
-                alt="Preview"
-                className="w-full h-full min-h-[200px] object-contain"
-              />
+              {isVideoUrl(typeof previews[0] === 'string' ? previews[0] : previews[0]?.url) ? (
+                <video
+                  src={typeof previews[0] === 'string' ? previews[0] : previews[0]?.url}
+                  className="w-full h-full min-h-[200px] object-contain"
+                  controls
+                  muted
+                  playsInline
+                />
+              ) : (
+                <img
+                  src={typeof previews[0] === 'string' ? previews[0] : previews[0]?.url}
+                  alt="Preview"
+                  className="w-full h-full min-h-[200px] object-contain"
+                />
+              )}
               <button
                 type="button"
                 onClick={() => removeImage(0)}
@@ -227,7 +248,7 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
             >
               <ImageIcon className="mx-auto h-12 w-12 text-gray-400" />
               <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">No image uploaded</p>
-              <p className="mt-1 text-xs text-gray-500">Drop image here or upload from left</p>
+              <p className="mt-1 text-xs text-gray-500">Drop image or video here or upload from left</p>
             </button>
           )}
         </div>
@@ -240,7 +261,7 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
       <input
         ref={fileInputRef}
         type="file"
-        accept={accept}
+        accept={resolvedAccept}
         multiple={multiple}
         onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
         className="hidden"
@@ -278,7 +299,7 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
                 or drag and drop
               </p>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-                PNG, JPG, GIF up to {maxSize / 1024 / 1024}MB
+                {acceptVideo ? 'PNG, JPG, GIF, MP4, WebM (images 5MB, videos 50MB)' : `PNG, JPG, GIF up to ${maxSize / 1024 / 1024}MB`}
               </p>
             </div>
           </>
@@ -290,13 +311,24 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
           {previews.map((preview, index) => {
             const url = typeof preview === 'string' ? preview : preview?.url;
             const isRemoving = removingIndex === index;
+            const isVideo = isVideoUrl(url);
             return (
               <div key={index} className="relative group">
-                <img
-                  src={url}
-                  alt={`Preview ${index + 1}`}
-                  className={cn('w-full h-48 min-h-48 object-contain bg-gray-100 dark:bg-gray-800 rounded-lg', isRemoving && 'opacity-50')}
-                />
+                {isVideo ? (
+                  <video
+                    src={url}
+                    className={cn('w-full h-48 min-h-48 object-contain bg-gray-100 dark:bg-gray-800 rounded-lg', isRemoving && 'opacity-50')}
+                    controls
+                    muted
+                    playsInline
+                  />
+                ) : (
+                  <img
+                    src={url}
+                    alt={`Preview ${index + 1}`}
+                    className={cn('w-full h-48 min-h-48 object-contain bg-gray-100 dark:bg-gray-800 rounded-lg', isRemoving && 'opacity-50')}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => removeImage(index)}
