@@ -25,7 +25,7 @@ const menuItems = [
   { path: '/catalogue', icon: BookOpen, label: 'Catalogue' },
   { path: '/products', icon: Package, label: 'Products' },
   { path: '/reviews', icon: MessageSquare, label: 'Reviews' },
-  { path: '/branding', icon: Settings, label: 'Site Settings', adminOnly: true },
+  { path: '/branding', icon: Settings, label: 'Site Settings' },
   { path: '/users', icon: Users, label: 'Users', adminOnly: true },
 ];
 

@@ -91,9 +91,9 @@ export const ResetPassword = () => {
             <img src={logoSrc} alt="Crown Excel" className="h-20 object-contain" />
           </div>
 
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Reset password</h2>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Set new password</h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Enter your new password.
+            Enter your new password below.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">

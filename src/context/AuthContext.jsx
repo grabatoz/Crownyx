@@ -67,7 +67,7 @@ export const AuthProvider = ({ children }) => {
   const forgotPassword = async (email) => {
     try {
       await api.post(apiEndpoints.auth.forgotPassword, { email });
-      toast.success('If the email exists, a reset link has been sent.');
+      toast.success('Check your email for a password reset link. If you don\'t see it, check your spam folder.');
       return { success: true };
     } catch (error) {
       return { success: false, error: error.response?.data?.message || 'Failed to send reset email' };

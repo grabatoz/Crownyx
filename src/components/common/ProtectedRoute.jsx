@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
-const ADMIN_ONLY_PATHS = ['/', '/branding', '/users'];
+const ADMIN_ONLY_PATHS = ['/', '/users'];
 
 export const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading, isEditorRole } = useAuth();
