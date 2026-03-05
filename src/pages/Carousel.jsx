@@ -170,7 +170,6 @@ export const Carousel = () => {
 
   const validateForm = () => {
     const errors = {};
-    if (!formData.title?.trim()) errors.title = 'Title is required.';
     if (!formData.mediaUrl?.trim()) errors.mediaUrl = 'Media is required. Upload an image/video or paste a URL.';
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -182,7 +181,7 @@ export const Carousel = () => {
     try {
       setSaving(true);
       const payload = {
-        title: formData.title.trim(),
+        title: formData.title?.trim() || undefined,
         titleAr: formData.titleAr?.trim() || undefined,
         subTitle: formData.subTitle?.trim() || undefined,
         subTitleAr: formData.subTitleAr?.trim() || undefined,
@@ -532,17 +531,14 @@ export const Carousel = () => {
       >
         <form onSubmit={handleSubmit} className="space-y-6">
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">
-            <span className="text-red-600 dark:text-red-400 font-medium">*</span> Required: Title, Media (image or video). All other fields are optional.
+            <span className="text-red-600 dark:text-red-400 font-medium">*</span> Required: Media (image or video). Title, sub-title, description and all other fields are optional.
           </p>
           <div className="space-y-4">
             <Input
-              label="Title (required)"
+              label="Title (optional)"
               value={formData.title}
-              onChange={(e) => { setFormData({ ...formData, title: e.target.value }); setFieldErrors((prev) => ({ ...prev, title: undefined })); }}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="e.g. Premium Pro Series"
-              required
-              error={fieldErrors.title}
-              aria-invalid={!!fieldErrors.title}
             />
             <Input
               label="Sub-title (optional)"

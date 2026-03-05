@@ -39,6 +39,7 @@ export const ProductForm = () => {
   const [images, setImages] = useState([]);
   const [detailedDescription, setDetailedDescription] = useState('');
   const [specifications, setSpecifications] = useState([{ label: '', value: '' }]);
+  const [keyFeatures, setKeyFeatures] = useState([{ label: '', value: '' }]);
   const [featureDetails, setFeatureDetails] = useState([{ mode: 'imageText', title: '', description: '', image: '' }]);
 
   const {
@@ -81,14 +82,15 @@ export const ProductForm = () => {
       const product = response.data;
       
       Object.keys(product).forEach((key) => {
-        if (key !== 'images' && key !== 'specifications' && key !== 'features' && key !== 'featureDetails') {
+        if (key !== 'images' && key !== 'specifications' && key !== 'keyFeatures' && key !== 'features' && key !== 'featureDetails') {
           setValue(key, product[key]);
         }
       });
       
       setImages(product.images || []);
       setDetailedDescription(product.detailedDescription || '');
-      setSpecifications(product.specifications?.length ? product.specifications : [{ label: '', value: '' }]);
+      setSpecifications(product.keyFeatures?.length ? product.keyFeatures.map((kf) => ({ label: kf.label || '', value: kf.value || '' })) : [{ label: '', value: '' }]);
+      setKeyFeatures(product.specifications?.length ? product.specifications.map((s) => ({ label: s.label || '', value: s.value || '' })) : [{ label: '', value: '' }]);
       setFeatureDetails(product.featureDetails?.length ? product.featureDetails.map((fd) => ({ mode: fd.mode || 'imageText', title: fd.title || '', description: fd.description || '', image: fd.image || '' })) : [{ mode: 'imageText', title: '', description: '', image: '' }]);
     } catch (error) {
       console.error('Error fetching product:', error);
@@ -102,6 +104,7 @@ export const ProductForm = () => {
     try {
       setLoading(true);
       const filteredSpecs = specifications.filter((s) => s.label && s.value);
+      const filteredKeyFeatures = keyFeatures.filter((k) => k.label && k.value);
       const filteredFeatureDetails = featureDetails.filter((f) => {
         if (f.mode === 'imageOnly') return !!(f.image && (typeof f.image === 'string' ? f.image : f.image?.url));
         return !!(f.title && f.description && f.image && (typeof f.image === 'string' ? f.image : f.image?.url));
@@ -124,8 +127,9 @@ export const ProductForm = () => {
         images: (Array.isArray(images) ? images : []).map((img) =>
           typeof img === 'string' ? img : (img?.url ?? img)
         ),
-        specs: filteredSpecs.map((s) => `${s.label}:${s.value}`),
-        specifications: filteredSpecs.map((s, i) => ({ label: s.label, value: s.value, order: i })),
+        specs: filteredKeyFeatures.map((k) => `${k.label}:${k.value}`),
+        specifications: filteredKeyFeatures.map((k, i) => ({ label: k.label, value: k.value, order: i })),
+        keyFeatures: filteredSpecs.map((s, i) => ({ label: s.label, value: s.value, order: i })),
         featureDetails: filteredFeatureDetails.map((f, i) => ({
           mode: f.mode || 'imageText',
           title: f.mode === 'imageOnly' ? null : (f.title || null),
@@ -155,7 +159,8 @@ export const ProductForm = () => {
     { id: 'basic', label: 'Basic Info' },
     { id: 'images', label: 'Images' },
     { id: 'description', label: 'Description' },
-    { id: 'specs', label: 'Specifications' },
+    { id: 'specs', label: 'Key Features' },
+    { id: 'keyFeatures', label: 'Specifications' },
     { id: 'featureDetails', label: 'Feature Details' },
   ];
 
@@ -364,6 +369,52 @@ export const ProductForm = () => {
                   type="button"
                   variant="secondary"
                   onClick={() => setSpecifications([...specifications, { label: '', value: '' }])}
+                >
+                  Add Key Feature
+                </Button>
+              </div>
+            )}
+
+            {activeTab === 'keyFeatures' && (
+              <div className="space-y-4">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Add technical specifications for this product (e.g. Material, Dimensions). Same structure: Label + Value.
+                </p>
+                {keyFeatures.map((kf, index) => (
+                  <div key={index} className="grid grid-cols-2 gap-4">
+                    <Input
+                      placeholder="Label"
+                      value={kf.label}
+                      onChange={(e) => {
+                        const newKf = [...keyFeatures];
+                        newKf[index].label = e.target.value;
+                        setKeyFeatures(newKf);
+                      }}
+                    />
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Value"
+                        value={kf.value}
+                        onChange={(e) => {
+                          const newKf = [...keyFeatures];
+                          newKf[index].value = e.target.value;
+                          setKeyFeatures(newKf);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="danger"
+                        onClick={() => setKeyFeatures(keyFeatures.filter((_, i) => i !== index))}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setKeyFeatures([...keyFeatures, { label: '', value: '' }])}
                 >
                   Add Specification
                 </Button>
