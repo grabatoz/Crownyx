@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Edit, Trash2, Search, Copy, Upload, FileSpreadsheet } from '../icons';
+import { Plus, Edit, Trash2, Search, Copy, Upload, FileSpreadsheet, ChevronLeft, ChevronRight } from '../icons';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
@@ -25,12 +25,28 @@ export const Products = () => {
   const [bulkImporting, setBulkImporting] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
   const bulkInputRef = useRef(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
+  const [paginationMeta, setPaginationMeta] = useState(null);
+  const pageSize = 10;
   const navigate = useNavigate();
 
   useEffect(() => {
     fetchCatalogues();
-    fetchProducts();
   }, []);
+
+  // Debounce search input for API calls
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearchTerm(searchInput.trim());
+      setCurrentPage(1);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [searchTerm, filterCatalogue, filterStatus, currentPage]);
 
   const fetchCatalogues = async () => {
     try {
@@ -46,13 +62,28 @@ export const Products = () => {
   const fetchProducts = async () => {
     try {
       setLoading(true);
-      const response = await api.get(apiEndpoints.products.list);
+      const response = await api.get(apiEndpoints.products.list, {
+        params: {
+          search: searchTerm || undefined,
+          catalogueId: filterCatalogue === 'all' ? undefined : filterCatalogue,
+          status: filterStatus === 'all' ? undefined : filterStatus,
+          page: currentPage,
+          limit: pageSize,
+        },
+      });
       const data = response.data;
       const productsArray = Array.isArray(data) ? data : (data?.data || data?.products || []);
+      const meta = data?.meta;
       setProducts(productsArray);
+      if (meta && typeof meta.total === 'number') {
+        setPaginationMeta({ total: meta.total, page: meta.page ?? currentPage, limit: meta.limit ?? pageSize, totalPages: meta.totalPages ?? 1 });
+      } else {
+        setPaginationMeta(null);
+      }
     } catch (error) {
       console.error('Error fetching products:', error);
       setProducts([]);
+      setPaginationMeta(null);
     } finally {
       setLoading(false);
     }
@@ -128,17 +159,31 @@ export const Products = () => {
     }
   };
 
+  // When API returns pagination meta, use it; otherwise filter and paginate client-side
   const filteredProducts = (Array.isArray(products) ? products : []).filter((product) => {
+    if (paginationMeta) return true; // Server already filtered
     const matchesSearch =
       !searchTerm ||
-      product.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.sku?.toLowerCase().includes(searchTerm.toLowerCase());
+      (product.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (product.sku || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCatalogue =
-      filterCatalogue === 'all' || product.catalogueId === filterCatalogue;
+      filterCatalogue === 'all' || product.catalogueId === filterCatalogue || product.catalogue?.id === filterCatalogue;
     const matchesStatus =
       filterStatus === 'all' || product.status === filterStatus;
     return matchesSearch && matchesCatalogue && matchesStatus;
   });
+
+  const total = paginationMeta?.total ?? filteredProducts.length;
+  const totalPages = paginationMeta?.totalPages ?? Math.max(1, Math.ceil(filteredProducts.length / pageSize));
+  const paginatedProducts = paginationMeta
+    ? filteredProducts
+    : filteredProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const startItem = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endItem = Math.min(currentPage * pageSize, total);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterCatalogue, filterStatus]);
 
   return (
     <div className="space-y-6">
@@ -165,8 +210,8 @@ export const Products = () => {
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
             <Input
               placeholder="Search by name or SKU..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               className="pl-10"
             />
           </div>
@@ -218,7 +263,7 @@ export const Products = () => {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredProducts.map((product) => (
+                paginatedProducts.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell>
                       {product.images?.[0]?.url ? (
@@ -296,6 +341,39 @@ export const Products = () => {
               )}
             </TableBody>
           </Table>
+        )}
+
+        {!loading && total > 0 && (
+          <div className="px-4 py-3 sm:px-6 border-t border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-3 bg-gray-50 dark:bg-gray-800/50">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Showing <span className="font-medium text-gray-900 dark:text-gray-200">{startItem}</span>–<span className="font-medium text-gray-900 dark:text-gray-200">{endItem}</span> of <span className="font-medium text-gray-900 dark:text-gray-200">{total}</span> products
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+                className="px-4"
+              >
+                <ChevronLeft className="w-4 h-4 mr-1" />
+                Previous
+              </Button>
+              <span className="text-sm text-gray-500 dark:text-gray-400 min-w-[4rem] text-center tabular-nums">
+                Page {currentPage} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                className="px-4"
+              >
+                Next
+                <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
+          </div>
         )}
       </Card>
 
