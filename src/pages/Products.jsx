@@ -270,10 +270,10 @@ export const Products = () => {
                         <img
                           src={product.images[0].url}
                           alt={product.name}
-                          className="w-32 h-32 object-cover rounded"
+                          className="w-16 h-16 object-cover rounded"
                         />
                       ) : (
-                        <div className="w-32 h-32 bg-gray-200 dark:bg-gray-700 rounded flex items-center justify-center">
+                        <div className="w-16 h-16 bg-gray-200 dark:bg-gray-700 rounded flex items-center justify-center">
                           <span className="text-xs text-gray-400">No image</span>
                         </div>
                       )}
@@ -284,7 +284,7 @@ export const Products = () => {
                     >
                       {product.name}
                     </TableCell>
-                    <TableCell>{product.sku}</TableCell>
+                    <TableCell className="max-w-[140px] truncate" title={product.sku}>{product.sku}</TableCell>
                     <TableCell>
                       <span className="text-sm text-gray-600 dark:text-gray-400">
                         {product.catalogue?.title || '—'}

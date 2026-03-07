@@ -2,7 +2,7 @@ import { cn } from '../../utils/cn';
 
 export const Table = ({ children, className }) => {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto max-w-full">
       <table className={cn('min-w-full divide-y divide-gray-200 dark:divide-gray-700', className)}>
         {children}
       </table>
