@@ -2,9 +2,10 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 const ADMIN_ONLY_PATHS = ['/', '/users'];
+const ADMIN_OR_EDITOR_PATHS = ['/sub-catalogue'];
 
 export const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated, loading, isEditorRole } = useAuth();
+  const { isAuthenticated, loading, isEditorRole, isAdmin } = useAuth();
   const location = useLocation();
   const path = location.pathname;
 
@@ -21,6 +22,10 @@ export const ProtectedRoute = ({ children }) => {
   }
 
   if (isEditorRole && ADMIN_ONLY_PATHS.includes(path)) {
+    return <Navigate to="/products" replace />;
+  }
+
+  if (!isAdmin && ADMIN_OR_EDITOR_PATHS.some((p) => path === p || path.startsWith(p + '/'))) {
     return <Navigate to="/products" replace />;
   }
 

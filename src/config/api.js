@@ -68,6 +68,9 @@ export const apiEndpoints = {
   activity: {
     list: '/activity',
   },
+  dashboard: {
+    stats: '/dashboard/stats',
+  },
   analytics: {
     overview: '/analytics/overview',
     trafficSources: '/analytics/traffic-sources',
@@ -91,5 +94,11 @@ export const apiEndpoints = {
     bulkImport: '/catalogue/bulk-import',
     public: '/catalogue/public',
     publicDetail: (id) => `/catalogue/public/${id}`,
+  },
+  subCatalogue: {
+    list: '/sub-catalogue',
+    create: '/sub-catalogue',
+    update: (id) => `/sub-catalogue/${id}`,
+    delete: (id) => `/sub-catalogue/${id}`,
   },
 };

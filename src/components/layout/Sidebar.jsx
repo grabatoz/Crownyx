@@ -8,6 +8,7 @@ import {
   X,
   LayoutList,
   BookOpen,
+  List,
   Users,
   Settings,
 } from '../../icons';
@@ -23,6 +24,7 @@ const menuItems = [
   { path: '/', icon: LayoutDashboard, label: 'Dashboard', adminOnly: true },
   { path: '/carousel', icon: LayoutList, label: 'Carousel' },
   { path: '/catalogue', icon: BookOpen, label: 'Catalogue' },
+  { path: '/sub-catalogue', icon: List, label: 'Sub Catalogue', adminOrEditorOnly: true },
   { path: '/products', icon: Package, label: 'Products' },
   { path: '/reviews', icon: MessageSquare, label: 'Reviews' },
   { path: '/branding', icon: Settings, label: 'Site Settings' },
@@ -30,7 +32,7 @@ const menuItems = [
 ];
 
 export const Sidebar = () => {
-  const { logout, isAdminRole } = useAuth();
+  const { logout, isAdminRole, isAdmin } = useAuth();
   const { theme } = useTheme();
   const { search } = useSidebarSearch();
   const logoSrc = theme === 'light' ? landscapeLogo : crownExcelLogo;
@@ -39,6 +41,7 @@ export const Sidebar = () => {
   const searchLower = (search || '').trim().toLowerCase();
   const visibleMenuItems = menuItems
     .filter((item) => !item.adminOnly || isAdminRole)
+    .filter((item) => !item.adminOrEditorOnly || isAdmin)
     .filter((item) => !searchLower || item.label.toLowerCase().includes(searchLower));
 
   return (

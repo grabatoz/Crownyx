@@ -19,7 +19,8 @@ const productSchema = yup.object().shape({
   sku: yup.string().required('SKU is required'),
   price: yup.number().positive('Price must be positive').required('Price is required'),
   discount: yup.number().min(0).max(100),
-  catalogueId: yup.string().required('Catalogue is required'),
+  catalogueId: yup.string().nullable(),
+  subCatalogueId: yup.string().nullable(),
   brand: yup.string(),
   tagline: yup.string(),
   ctaLink: yup.string(),
@@ -27,6 +28,9 @@ const productSchema = yup.object().shape({
   status: yup.string().oneOf(['DRAFT', 'PUBLISHED']).required(),
   isFeatured: yup.boolean(),
   hasDetailPage: yup.boolean(),
+}).test('catalogue-or-sub', 'Assign product to either a Sub Catalogue or a Catalogue', function (value) {
+  const { subCatalogueId, catalogueId } = value;
+  return !!(subCatalogueId?.trim()) || !!(catalogueId?.trim());
 });
 
 export const ProductForm = () => {
@@ -34,6 +38,8 @@ export const ProductForm = () => {
   const navigate = useNavigate();
   const isEdit = !!id;
   const [catalogues, setCatalogues] = useState([]);
+  const [subCatalogues, setSubCatalogues] = useState([]);
+  const [assignmentType, setAssignmentType] = useState('subCatalogue'); // 'subCatalogue' | 'catalogue'
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
   const [suppressSubmit, setSuppressSubmit] = useState(false);
@@ -48,6 +54,7 @@ export const ProductForm = () => {
     handleSubmit,
     formState: { errors },
     setValue,
+    watch,
   } = useForm({
     resolver: yupResolver(productSchema),
     defaultValues: {
@@ -55,11 +62,14 @@ export const ProductForm = () => {
       discount: 0,
       isFeatured: false,
       hasDetailPage: true,
+      catalogueId: '',
+      subCatalogueId: '',
     },
   });
 
   useEffect(() => {
     fetchCatalogues();
+    fetchSubCatalogues();
     if (isEdit) {
       fetchProduct();
     }
@@ -76,17 +86,37 @@ export const ProductForm = () => {
     }
   };
 
+  const fetchSubCatalogues = async () => {
+    try {
+      const response = await api.get(apiEndpoints.subCatalogue.list, { params: { limit: 500 } });
+      const res = response.data;
+      const list = Array.isArray(res) ? res : (res?.data ?? []);
+      setSubCatalogues(list);
+    } catch (error) {
+      console.error('Error fetching sub-catalogues:', error);
+    }
+  };
+
   const fetchProduct = async () => {
     try {
       setLoading(true);
       const response = await api.get(apiEndpoints.products.detail(id));
       const product = response.data;
       
+      // Determine assignment type from product data
+      const hasSubCatalogue = !!(product.subCatalogueId || product.subCatalogue?.id);
+      setAssignmentType(hasSubCatalogue ? 'subCatalogue' : 'catalogue');
+      
       Object.keys(product).forEach((key) => {
         if (key !== 'images' && key !== 'specifications' && key !== 'keyFeatures' && key !== 'features' && key !== 'featureDetails') {
           setValue(key, product[key]);
         }
       });
+      if (hasSubCatalogue) {
+        setValue('catalogueId', '');
+      } else {
+        setValue('subCatalogueId', '');
+      }
       
       setImages(product.images || []);
       setDetailedDescription(product.detailedDescription || '');
@@ -119,7 +149,8 @@ export const ProductForm = () => {
         name: data.name,
         sku: data.sku,
         price: Number(data.price),
-        catalogueId: data.catalogueId,
+        catalogueId: assignmentType === 'catalogue' ? data.catalogueId : undefined,
+        subCatalogueId: assignmentType === 'subCatalogue' ? data.subCatalogueId : undefined,
         tagline: data.tagline || undefined,
         ctaLink: data.ctaLink || undefined,
         description: data.description || undefined,
@@ -258,19 +289,75 @@ export const ProductForm = () => {
                     error={errors.discount?.message}
                   />
                 </div>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Assign to *</label>
+                    <div className="flex gap-6 mb-3">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="assignmentType"
+                          checked={assignmentType === 'subCatalogue'}
+                          onChange={() => {
+                            setAssignmentType('subCatalogue');
+                            setValue('catalogueId', '');
+                          }}
+                          className="text-primary-600 focus:ring-primary-500"
+                        />
+                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Sub Catalogue</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="assignmentType"
+                          checked={assignmentType === 'catalogue'}
+                          onChange={() => {
+                            setAssignmentType('catalogue');
+                            setValue('subCatalogueId', '');
+                          }}
+                          className="text-primary-600 focus:ring-primary-500"
+                        />
+                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Catalogue</span>
+                      </label>
+                    </div>
+                    {assignmentType === 'subCatalogue' ? (
+                      <Select
+                        label="Sub Catalogue *"
+                        value={watch('subCatalogueId') || ''}
+                        error={errors.subCatalogueId?.message || errors.catalogueId?.message}
+                        onChange={(e) => {
+                          setValue('subCatalogueId', e.target.value);
+                          setValue('catalogueId', '');
+                        }}
+                      >
+                        <option value="">Select sub catalogue</option>
+                        {subCatalogues.map((sub) => (
+                          <option key={sub.id} value={sub.id}>
+                            {sub.catalogue?.title ? `${sub.catalogue.title} › ${sub.title}` : sub.title}
+                          </option>
+                        ))}
+                      </Select>
+                    ) : (
+                      <Select
+                        label="Catalogue *"
+                        value={watch('catalogueId') || ''}
+                        error={errors.catalogueId?.message || errors.subCatalogueId?.message}
+                        onChange={(e) => {
+                          setValue('catalogueId', e.target.value);
+                          setValue('subCatalogueId', '');
+                        }}
+                      >
+                        <option value="">Select catalogue</option>
+                        {catalogues.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.title}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </div>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Select
-                    label="Catalogue *"
-                    {...register('catalogueId')}
-                    error={errors.catalogueId?.message}
-                  >
-                    <option value="">Select catalogue</option>
-                    {catalogues.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.title}
-                      </option>
-                    ))}
-                  </Select>
                   <Input
                     label="Brand"
                     {...register('brand')}

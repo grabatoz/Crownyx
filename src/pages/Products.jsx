@@ -17,7 +17,9 @@ export const Products = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [catalogues, setCatalogues] = useState([]);
+  const [subCatalogues, setSubCatalogues] = useState([]);
   const [filterCatalogue, setFilterCatalogue] = useState('all');
+  const [filterSubCatalogue, setFilterSubCatalogue] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, product: null });
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
@@ -33,6 +35,7 @@ export const Products = () => {
 
   useEffect(() => {
     fetchCatalogues();
+    fetchSubCatalogues();
   }, []);
 
   // Debounce search input for API calls
@@ -46,7 +49,7 @@ export const Products = () => {
 
   useEffect(() => {
     fetchProducts();
-  }, [searchTerm, filterCatalogue, filterStatus, currentPage]);
+  }, [searchTerm, filterCatalogue, filterSubCatalogue, filterStatus, currentPage]);
 
   const fetchCatalogues = async () => {
     try {
@@ -59,6 +62,17 @@ export const Products = () => {
     }
   };
 
+  const fetchSubCatalogues = async () => {
+    try {
+      const response = await api.get(apiEndpoints.subCatalogue.list, { params: { limit: 500 } });
+      const res = response.data;
+      const list = Array.isArray(res) ? res : (res?.data ?? []);
+      setSubCatalogues(list);
+    } catch (error) {
+      console.error('Error fetching sub-catalogues:', error);
+    }
+  };
+
   const fetchProducts = async () => {
     try {
       setLoading(true);
@@ -66,6 +80,7 @@ export const Products = () => {
         params: {
           search: searchTerm || undefined,
           catalogueId: filterCatalogue === 'all' ? undefined : filterCatalogue,
+          subCatalogueId: filterSubCatalogue === 'all' ? undefined : filterSubCatalogue,
           status: filterStatus === 'all' ? undefined : filterStatus,
           page: currentPage,
           limit: pageSize,
@@ -168,9 +183,11 @@ export const Products = () => {
       (product.sku || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCatalogue =
       filterCatalogue === 'all' || product.catalogueId === filterCatalogue || product.catalogue?.id === filterCatalogue;
+    const matchesSubCatalogue =
+      filterSubCatalogue === 'all' || product.subCatalogueId === filterSubCatalogue || product.subCatalogue?.id === filterSubCatalogue;
     const matchesStatus =
       filterStatus === 'all' || product.status === filterStatus;
-    return matchesSearch && matchesCatalogue && matchesStatus;
+    return matchesSearch && matchesCatalogue && matchesSubCatalogue && matchesStatus;
   });
 
   const total = paginationMeta?.total ?? filteredProducts.length;
@@ -183,7 +200,7 @@ export const Products = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [filterCatalogue, filterStatus]);
+  }, [filterCatalogue, filterSubCatalogue, filterStatus]);
 
   return (
     <div className="space-y-6">
@@ -215,7 +232,7 @@ export const Products = () => {
               className="pl-10"
             />
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
             <div className="w-[160px]">
               <Select
                 value={filterCatalogue}
@@ -224,6 +241,19 @@ export const Products = () => {
                 <option value="all">All catalogues</option>
                 {catalogues.map((cat) => (
                   <option key={cat.id} value={cat.id}>{cat.title}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="w-[180px]">
+              <Select
+                value={filterSubCatalogue}
+                onChange={(e) => setFilterSubCatalogue(e.target.value)}
+              >
+                <option value="all">All sub catalogues</option>
+                {subCatalogues.map((sub) => (
+                  <option key={sub.id} value={sub.id}>
+                    {sub.catalogue?.title ? `${sub.catalogue.title} › ${sub.title}` : sub.title}
+                  </option>
                 ))}
               </Select>
             </div>
@@ -249,7 +279,7 @@ export const Products = () => {
                 <TableHead>Image</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
-                <TableHead>Catalogue</TableHead>
+                <TableHead>Catalogue / Sub Catalogue</TableHead>
                 <TableHead>Price</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Actions</TableHead>
@@ -287,7 +317,9 @@ export const Products = () => {
                     <TableCell className="max-w-[140px] truncate" title={product.sku}>{product.sku}</TableCell>
                     <TableCell>
                       <span className="text-sm text-gray-600 dark:text-gray-400">
-                        {product.catalogue?.title || '—'}
+                        {(product.subCatalogueId || product.subCatalogue?.id)
+                          ? [product.subCatalogue?.catalogue?.title || product.catalogue?.title, product.subCatalogue?.title].filter(Boolean).join(' › ') || '—'
+                          : product.catalogue?.title || '—'}
                       </span>
                     </TableCell>
                     <TableCell>

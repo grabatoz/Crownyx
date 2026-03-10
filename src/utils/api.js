@@ -125,6 +125,13 @@ const createMockApi = () => {
         if (path === apiEndpoints.translations.export) {
           return mockApi.exportTranslations();
         }
+
+        // Sub-catalogue (mock returns empty when backend unavailable)
+        if (path === apiEndpoints.subCatalogue.list) {
+          return { data: { data: [], meta: { total: 0, page: 1, limit: 10, totalPages: 0 } } };
+        }
+
+        // Dashboard stats (consolidated counts) - mock returns pass-through to real API when available
       } catch (error) {
         return Promise.reject(error);
       }
@@ -170,6 +177,10 @@ const createMockApi = () => {
 
         if (path === apiEndpoints.catalogue.bulkImport) {
           return { data: { created: 0, failed: 0, errors: [] } };
+        }
+
+        if (path === apiEndpoints.subCatalogue.create) {
+          return { data: { id: 'mock-sub-' + Date.now(), ...data, catalogue: { id: data.catalogueId, title: 'Catalogue' } } };
         }
 
         // Carousel create
@@ -269,6 +280,10 @@ const createMockApi = () => {
             return { data: mockCarouselSlides[idx] };
           }
         }
+        if (path.startsWith('/sub-catalogue/')) {
+          const id = path.replace('/sub-catalogue/', '');
+          return { data: { id, ...data } };
+        }
       } catch (error) {
         return Promise.reject(error);
       }
@@ -311,6 +326,10 @@ const createMockApi = () => {
           const id = path.replace('/carousel/slides/', '');
           mockCarouselSlides = mockCarouselSlides.filter((s) => s.id !== id);
           return { data: { message: 'Carousel slide deleted' } };
+        }
+
+        if (path.startsWith('/sub-catalogue/')) {
+          return { data: { message: 'Sub catalogue item deleted' } };
         }
       } catch (error) {
         return Promise.reject(error);

@@ -100,31 +100,37 @@ export const Dashboard = () => {
 
   const fetchStats = async () => {
     try {
-      const [productsRes, reviewsRes, carouselRes, catalogueRes] = await Promise.all([
-        api.get(apiEndpoints.products.list),
-        api.get(apiEndpoints.reviews.list),
-        api.get(apiEndpoints.carousel.slides),
-        api.get(apiEndpoints.catalogue.list),
-      ]);
-
-      const productsData = productsRes.data;
-      const reviewsData = reviewsRes.data;
-      const carouselData = carouselRes.data;
-      const catalogueData = catalogueRes.data;
-
-      const productsArray = Array.isArray(productsData) ? productsData : (productsData?.data || productsData?.products || []);
-      const reviewsArray = Array.isArray(reviewsData) ? reviewsData : (reviewsData?.data || reviewsData?.reviews || []);
-      const carouselArray = Array.isArray(carouselData) ? carouselData : (carouselData?.data || carouselData?.slides || []);
-      const catalogueArray = Array.isArray(catalogueData) ? catalogueData : (catalogueData?.data || catalogueData?.catalogue || []);
-
+      const res = await api.get(apiEndpoints.dashboard.stats);
+      const data = res.data?.data ?? res.data;
       setStats({
-        products: productsArray.length || 0,
-        reviews: reviewsArray.length || 0,
-        carousel: carouselArray.length || 0,
-        catalogue: catalogueArray.length || 0,
+        products: data?.products ?? 0,
+        reviews: data?.reviews ?? 0,
+        carousel: data?.carousel ?? 0,
+        catalogue: data?.catalogue ?? 0,
       });
     } catch (error) {
-      console.error('Error fetching stats:', error);
+      // Fallback: use individual endpoints until backend implements /dashboard/stats
+      console.warn('Dashboard stats endpoint not available, using fallback:', error?.message);
+      try {
+        const [productsRes, reviewsRes, carouselRes, catalogueRes] = await Promise.all([
+          api.get(apiEndpoints.products.list),
+          api.get(apiEndpoints.reviews.list),
+          api.get(apiEndpoints.carousel.slides),
+          api.get(apiEndpoints.catalogue.list),
+        ]);
+        const productsArray = Array.isArray(productsRes.data) ? productsRes.data : (productsRes.data?.data || productsRes.data?.products || []);
+        const reviewsArray = Array.isArray(reviewsRes.data) ? reviewsRes.data : (reviewsRes.data?.data || reviewsRes.data?.reviews || []);
+        const carouselArray = Array.isArray(carouselRes.data) ? carouselRes.data : (carouselRes.data?.data || carouselRes.data?.slides || []);
+        const catalogueArray = Array.isArray(catalogueRes.data) ? catalogueRes.data : (catalogueRes.data?.data || catalogueRes.data?.catalogue || []);
+        setStats({
+          products: productsRes.data?.meta?.total ?? productsArray.length,
+          reviews: reviewsRes.data?.meta?.total ?? reviewsArray.length,
+          carousel: carouselRes.data?.meta?.total ?? carouselArray.length,
+          catalogue: catalogueRes.data?.meta?.total ?? catalogueArray.length,
+        });
+      } catch (fallbackErr) {
+        console.error('Error fetching stats:', fallbackErr);
+      }
     } finally {
       setLoading(false);
     }
