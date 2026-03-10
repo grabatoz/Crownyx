@@ -265,6 +265,7 @@ export const Products = () => {
                 <option value="all">All status</option>
                 <option value="PUBLISHED">Published</option>
                 <option value="DRAFT">Draft</option>
+                <option value="COMING_SOON">Coming soon</option>
               </Select>
             </div>
           </div>
@@ -323,21 +324,30 @@ export const Products = () => {
                       </span>
                     </TableCell>
                     <TableCell>
-                      {Number(product.price).toFixed(2)} {Number(product.discount) > 0 && (
-                        <span className="text-red-600 line-through text-sm ml-2">
-                          {((Number(product.price) * 100) / (100 - Number(product.discount))).toFixed(2)}
-                        </span>
-                      )}
+                      {product.price != null && product.price !== ''
+                        ? (
+                            <>
+                              {Number(product.price).toFixed(2)}
+                              {Number(product.discount) > 0 && (
+                                <span className="text-red-600 line-through text-sm ml-2">
+                                  {((Number(product.price) * 100) / (100 - Number(product.discount))).toFixed(2)}
+                                </span>
+                              )}
+                            </>
+                          )
+                        : <span className="text-gray-500 dark:text-gray-400">—</span>}
                     </TableCell>
                     <TableCell>
                       <span
                         className={`px-2 py-1 rounded-full text-xs font-medium ${
                           product.status === 'PUBLISHED'
                             ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                            : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
+                            : product.status === 'COMING_SOON'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                              : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
                         }`}
                       >
-                        {product.status}
+                        {product.status === 'COMING_SOON' ? 'Coming soon' : product.status}
                       </span>
                     </TableCell>
                     <TableCell>

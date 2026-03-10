@@ -17,7 +17,10 @@ import toast from 'react-hot-toast';
 const productSchema = yup.object().shape({
   name: yup.string().required('Product name is required'),
   sku: yup.string().required('SKU is required'),
-  price: yup.number().positive('Price must be positive').required('Price is required'),
+  price: yup.number()
+    .nullable()
+    .transform((v, o) => (o === '' || o === null || o === undefined ? null : Number(v)))
+    .test('positive', 'Price must be positive when provided', (v) => v == null || v > 0),
   discount: yup.number().min(0).max(100),
   catalogueId: yup.string().nullable(),
   subCatalogueId: yup.string().nullable(),
@@ -25,7 +28,7 @@ const productSchema = yup.object().shape({
   tagline: yup.string(),
   ctaLink: yup.string(),
   description: yup.string(),
-  status: yup.string().oneOf(['DRAFT', 'PUBLISHED']).required(),
+  status: yup.string().oneOf(['DRAFT', 'PUBLISHED', 'COMING_SOON']).required(),
   isFeatured: yup.boolean(),
   hasDetailPage: yup.boolean(),
 }).test('catalogue-or-sub', 'Assign product to either a Sub Catalogue or a Catalogue', function (value) {
@@ -148,7 +151,7 @@ export const ProductForm = () => {
       const payload = {
         name: data.name,
         sku: data.sku,
-        price: Number(data.price),
+        price: data.price != null && data.price !== '' ? Number(data.price) : null,
         catalogueId: assignmentType === 'catalogue' ? data.catalogueId : undefined,
         subCatalogueId: assignmentType === 'subCatalogue' ? data.subCatalogueId : undefined,
         tagline: data.tagline || undefined,
@@ -275,11 +278,12 @@ export const ProductForm = () => {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Input
-                    label="Price *"
+                    label="Price (optional)"
                     type="number"
                     step="0.01"
                     {...register('price')}
                     error={errors.price?.message}
+                    placeholder="Leave empty for no price"
                   />
                   <Input
                     label="Discount (%)"
@@ -387,6 +391,7 @@ export const ProductForm = () => {
                 >
                   <option value="DRAFT">Draft</option>
                   <option value="PUBLISHED">Published</option>
+                  <option value="COMING_SOON">Coming soon</option>
                 </Select>
                 <div className="flex flex-wrap gap-6 pt-2">
                   <label className="flex items-center gap-2 cursor-pointer">
