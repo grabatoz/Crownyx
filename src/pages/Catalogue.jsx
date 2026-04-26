@@ -254,8 +254,8 @@ export const Catalogue = () => {
     e.target.value = '';
     if (!file) return;
     const name = (file.name || '').toLowerCase();
-    if (!name.endsWith('.xlsx') && !name.endsWith('.xls')) {
-      toast.error('Please upload an Excel file (.xlsx or .xls)');
+    if (!name.endsWith('.xlsx') && !name.endsWith('.xls') && !name.endsWith('.csv')) {
+      toast.error('Please upload a spreadsheet file (.xlsx, .xls, or .csv)');
       return;
     }
     setBulkFile(file);
@@ -264,7 +264,7 @@ export const Catalogue = () => {
 
   const handleBulkImport = async () => {
     if (!bulkFile) {
-      toast.error('Please select an Excel file first');
+      toast.error('Please select a file first');
       return;
     }
     setBulkImporting(true);
@@ -313,7 +313,7 @@ export const Catalogue = () => {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={openBulkUpload} className="w-full sm:w-auto">
             <FileSpreadsheet className="w-4 h-4" />
-            Bulk upload (Excel)
+            Bulk upload (Excel/CSV)
           </Button>
           <Button onClick={openAdd} className="w-full sm:w-auto">
             <Plus className="w-4 h-4" />
@@ -655,18 +655,18 @@ export const Catalogue = () => {
       <Modal
         isOpen={bulkUploadOpen}
         onClose={() => setBulkUploadOpen(false)}
-        title="Bulk upload catalogue (Excel)"
+        title="Bulk upload catalogue (Excel or CSV)"
         size="xl"
       >
         <div className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Upload an Excel file (.xlsx or .xls). The backend will parse and import catalogue items. First row = headers. Supported columns: <strong>Title</strong>, Title (Arabic), Description, Cover Image URL, Media Type, Display Order, Active.
+            Row 1 = headers (UTF-8 for CSV). Required: <strong>title</strong>. Optional: <strong>title_ar</strong>, <strong>description</strong>, <strong>description_ar</strong>, <strong>cover_image</strong> (URL; if empty a default placeholder is used), <strong>media_type</strong> (image or video), <strong>display_order</strong>, <strong>is_active</strong> (yes/no). Endpoint: <code className="text-xs">/catalogue/bulk-import/sheet</code>.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <input
               ref={bulkInputRef}
               type="file"
-              accept=".xlsx,.xls"
+              accept=".xlsx,.xls,.csv,text/csv,application/vnd.ms-excel"
               onChange={handleBulkFileChange}
               className="hidden"
             />
@@ -676,7 +676,7 @@ export const Catalogue = () => {
               onClick={() => bulkInputRef.current?.click()}
             >
               <Upload className="w-4 h-4" />
-              {bulkFile ? bulkFile.name : 'Choose Excel file'}
+              {bulkFile ? bulkFile.name : 'Choose .xlsx, .xls, or .csv'}
             </Button>
             <Button
               onClick={handleBulkImport}
@@ -693,7 +693,9 @@ export const Catalogue = () => {
               {bulkResult.errors?.length > 0 && (
                 <ul className="mt-2 text-sm text-red-600 dark:text-red-400 list-disc list-inside">
                   {bulkResult.errors.slice(0, 10).map((e) => (
-                    <li key={`err-${e.row}-${e.message}`}>Row {e.row}: {e.message}</li>
+                    <li key={`err-${e.row ?? e.index}-${e.message}`}>
+                      {e.row != null ? `Row ${e.row}` : e.index != null ? `Item ${e.index + 1}` : 'Item'}: {e.message}
+                    </li>
                   ))}
                   {bulkResult.errors.length > 10 && <li>… and {bulkResult.errors.length - 10} more</li>}
                 </ul>

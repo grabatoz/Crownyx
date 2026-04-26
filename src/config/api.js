@@ -91,7 +91,7 @@ export const apiEndpoints = {
     update: (id) => `/catalogue/${id}`,
     delete: (id) => `/catalogue/${id}`,
     reorder: '/catalogue/reorder',
-    bulkImport: '/catalogue/bulk-import',
+    bulkImport: '/catalogue/bulk-import/sheet',
     public: '/catalogue/public',
     publicDetail: (id) => `/catalogue/public/${id}`,
   },

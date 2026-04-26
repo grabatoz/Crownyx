@@ -132,8 +132,8 @@ export const Products = () => {
     e.target.value = '';
     if (!file) return;
     const name = (file.name || '').toLowerCase();
-    if (!name.endsWith('.xlsx') && !name.endsWith('.xls')) {
-      toast.error('Please upload an Excel file (.xlsx or .xls)');
+    if (!name.endsWith('.xlsx') && !name.endsWith('.xls') && !name.endsWith('.csv')) {
+      toast.error('Please upload a spreadsheet file (.xlsx, .xls, or .csv)');
       return;
     }
     setBulkFile(file);
@@ -142,7 +142,7 @@ export const Products = () => {
 
   const handleBulkImport = async () => {
     if (!bulkFile) {
-      toast.error('Please select an Excel file first');
+      toast.error('Please select a file first');
       return;
     }
     setBulkImporting(true);
@@ -212,7 +212,7 @@ export const Products = () => {
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setBulkUploadOpen(true)}>
             <FileSpreadsheet className="w-4 h-4" />
-            Bulk upload (Excel)
+            Bulk upload (Excel/CSV)
           </Button>
           <Button onClick={() => navigate('/products/new')}>
             <Plus className="w-4 h-4" />
@@ -422,18 +422,18 @@ export const Products = () => {
       <Modal
         isOpen={bulkUploadOpen}
         onClose={() => setBulkUploadOpen(false)}
-        title="Bulk upload products (Excel)"
+        title="Bulk upload products (Excel or CSV)"
         size="xl"
       >
         <div className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Upload an Excel file (.xlsx or .xls). The backend will parse and import products. First row = headers. Supported columns: <strong>Name</strong>, <strong>SKU</strong>, <strong>Price</strong>, <strong>Catalogue</strong>, Discount, Brand, Tagline, Description, Status, Specifications, Feature Details.
+            Row 1 = headers. Use the first sheet for Excel files. <strong>.csv</strong> is supported (UTF-8). Core columns: <strong>name</strong>, <strong>sku</strong>, <strong>price</strong>, <strong>catalogue</strong> and/or <strong>sub_catalogue</strong> (id or title). Also: discount, brand, tagline, description, detailed_description, status (DRAFT, PUBLISHED, COMING_SOON), is_featured, has_detail_page, cta_link. Dynamic: <strong>spec_1</strong>…, <strong>ps_1_label</strong>/<strong>ps_1_value</strong>, <strong>key_1</strong>…, <strong>fd_1_title</strong>/<strong>fd_1_description</strong> (no images in import). Example: backend <code className="text-xs">docs/product-bulk-import.example.csv</code>.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <input
               ref={bulkInputRef}
               type="file"
-              accept=".xlsx,.xls"
+              accept=".xlsx,.xls,.csv,text/csv,application/vnd.ms-excel"
               onChange={handleBulkFileChange}
               className="hidden"
             />
@@ -443,7 +443,7 @@ export const Products = () => {
               onClick={() => bulkInputRef.current?.click()}
             >
               <Upload className="w-4 h-4" />
-              {bulkFile ? bulkFile.name : 'Choose Excel file'}
+              {bulkFile ? bulkFile.name : 'Choose .xlsx, .xls, or .csv'}
             </Button>
             <Button
               onClick={handleBulkImport}
