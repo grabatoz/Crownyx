@@ -427,7 +427,7 @@ export const Products = () => {
       >
         <div className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Row 1 = headers. Use the first sheet for Excel files. <strong>.csv</strong> is supported (UTF-8). Core columns: <strong>name</strong>, <strong>sku</strong>, <strong>price</strong>, <strong>catalogue</strong> and/or <strong>sub_catalogue</strong> (id or title). Also: discount, brand, tagline, description, detailed_description, status (DRAFT, PUBLISHED, COMING_SOON), is_featured, has_detail_page, cta_link. Dynamic: <strong>spec_1</strong>…, <strong>ps_1_label</strong>/<strong>ps_1_value</strong>, <strong>key_1</strong>…, <strong>fd_1_title</strong>/<strong>fd_1_description</strong> (no images in import). Example: backend <code className="text-xs">docs/product-bulk-import.example.csv</code>.
+            Row 1 = headers. Core: <strong>name</strong>, <strong>sku</strong>, <strong>price</strong>, <strong>catalogue</strong> / <strong>sub_catalogue</strong> (id or title). Other: discount, brand, tagline, description, detailed_description, status, is_featured, has_detail_page, cta_link. Single columns: <strong>specifications</strong> pattern <code>Label: Value;Label: Value</code> (fills the Specifications tab); <strong>key_features</strong> pattern <code>string;string</code>. Optional: <strong>fd_1_title</strong>/<strong>fd_1_description</strong>. Example: backend <code className="text-xs">docs/product-bulk-import.example.csv</code>.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <input
