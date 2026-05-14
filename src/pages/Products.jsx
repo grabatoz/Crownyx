@@ -281,7 +281,6 @@ export const Products = () => {
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Catalogue / Sub Catalogue</TableHead>
-                <TableHead>Price</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
@@ -289,7 +288,7 @@ export const Products = () => {
             <TableBody>
               {filteredProducts.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan="7" className="text-center py-8 text-gray-500">
+                  <TableCell colSpan="6" className="text-center py-8 text-gray-500">
                     No products found
                   </TableCell>
                 </TableRow>
@@ -322,20 +321,6 @@ export const Products = () => {
                           ? [product.subCatalogue?.catalogue?.title || product.catalogue?.title, product.subCatalogue?.title].filter(Boolean).join(' › ') || '—'
                           : product.catalogue?.title || '—'}
                       </span>
-                    </TableCell>
-                    <TableCell>
-                      {product.price != null && product.price !== ''
-                        ? (
-                            <>
-                              {Number(product.price).toFixed(2)}
-                              {Number(product.discount) > 0 && (
-                                <span className="text-red-600 line-through text-sm ml-2">
-                                  {((Number(product.price) * 100) / (100 - Number(product.discount))).toFixed(2)}
-                                </span>
-                              )}
-                            </>
-                          )
-                        : <span className="text-gray-500 dark:text-gray-400">—</span>}
                     </TableCell>
                     <TableCell>
                       <span

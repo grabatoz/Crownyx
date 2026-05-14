@@ -276,23 +276,6 @@ export const ProductForm = () => {
                     error={errors.sku?.message}
                   />
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    label="Price (optional)"
-                    type="number"
-                    step="0.01"
-                    {...register('price')}
-                    error={errors.price?.message}
-                    placeholder="Leave empty for no price"
-                  />
-                  <Input
-                    label="Discount (%)"
-                    type="number"
-                    step="0.01"
-                    {...register('discount')}
-                    error={errors.discount?.message}
-                  />
-                </div>
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Assign to *</label>
