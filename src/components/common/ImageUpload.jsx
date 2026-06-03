@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Upload, X, Image as ImageIcon, Loader2 } from '../../icons';
+import { Upload, X, Image as ImageIcon, Loader2, Star } from '../../icons';
 import { cn } from '../../utils/cn';
 import api from '../../utils/api';
 import { apiEndpoints, API_URL } from '../../config/api';
@@ -177,6 +177,15 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
     onChange(multiple ? newPreviews.map(fromItem) : (newPreviews[0] ? fromItem(newPreviews[0]) : null));
   };
 
+  const setAsFirst = (index) => {
+    if (index === 0) return;
+    const target = previews[index];
+    const newPreviews = [target, ...previews.filter((_, i) => i !== index)];
+    setPreviews(newPreviews);
+    onChange(multiple ? newPreviews.map(fromItem) : fromItem(newPreviews[0]));
+    toast.success('Selected image set as primary');
+  };
+
   const uploadZone = uploadZoneContent({
     uploading,
     fileInputRef,
@@ -312,6 +321,7 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
             const url = typeof preview === 'string' ? preview : preview?.url;
             const isRemoving = removingIndex === index;
             const isVideo = isVideoUrl(url);
+            const isPrimary = index === 0;
             return (
               <div key={index} className="relative group">
                 {isVideo ? (
@@ -329,11 +339,30 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
                     className={cn('w-full h-48 min-h-48 object-contain bg-gray-100 dark:bg-gray-800 rounded-lg', isRemoving && 'opacity-50')}
                   />
                 )}
+                {multiple && (
+                  isPrimary ? (
+                    <div
+                      className="absolute top-2 left-2 p-1.5 bg-yellow-500 text-white rounded-full shadow-md z-10 flex items-center justify-center cursor-default"
+                      title="Primary image"
+                    >
+                      <Star className="w-4 h-4 fill-white" />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setAsFirst(index)}
+                      className="absolute top-2 left-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-10 flex items-center justify-center"
+                      title="Set as primary image"
+                    >
+                      <Star className="w-4 h-4" />
+                    </button>
+                  )
+                )}
                 <button
                   type="button"
                   onClick={() => removeImage(index)}
                   disabled={isRemoving}
-                  className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-70"
+                  className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-70 z-10"
                   title="Remove image"
                 >
                   {isRemoving ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
