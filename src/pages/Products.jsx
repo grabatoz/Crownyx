@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, Edit, Trash2, Search, Copy, Upload, FileSpreadsheet, ChevronLeft, ChevronRight } from '../icons';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
@@ -13,25 +13,72 @@ import { apiEndpoints } from '../config/api';
 import toast from 'react-hot-toast';
 
 export const Products = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const navigateState = location.state || (() => {
+    try {
+      const stored = localStorage.getItem('productsListState');
+      return stored ? JSON.parse(stored) : {};
+    } catch (e) {
+      return {};
+    }
+  })();
+
+  console.log('Products render. navigateState:', navigateState, 'currentPage:', currentPage);
+
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(navigateState.search || '');
   const [catalogues, setCatalogues] = useState([]);
   const [subCatalogues, setSubCatalogues] = useState([]);
-  const [filterCatalogue, setFilterCatalogue] = useState('all');
-  const [filterSubCatalogue, setFilterSubCatalogue] = useState('all');
-  const [filterStatus, setFilterStatus] = useState('all');
+  const [filterCatalogue, setFilterCatalogue] = useState(navigateState.filterCatalogue || 'all');
+  const [filterSubCatalogue, setFilterSubCatalogue] = useState(navigateState.filterSubCatalogue || 'all');
+  const [filterStatus, setFilterStatus] = useState(navigateState.filterStatus || 'all');
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, product: null });
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [bulkFile, setBulkFile] = useState(null);
   const [bulkImporting, setBulkImporting] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
   const bulkInputRef = useRef(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [searchInput, setSearchInput] = useState('');
+  const [currentPage, setCurrentPage] = useState(navigateState.page || 1);
+  const [searchInput, setSearchInput] = useState(navigateState.search || '');
   const [paginationMeta, setPaginationMeta] = useState(null);
   const pageSize = 10;
-  const navigate = useNavigate();
+
+  const [highlightedProductId, setHighlightedProductId] = useState(null);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('lastUpdatedProduct');
+      if (stored) {
+        const { id, timestamp } = JSON.parse(stored);
+        const ageInMs = Date.now() - timestamp;
+        const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
+        if (ageInMs >= 0 && ageInMs < twentyFourHoursInMs) {
+          setHighlightedProductId(id);
+          const remainingTime = twentyFourHoursInMs - ageInMs;
+          const timer = setTimeout(() => {
+            setHighlightedProductId(null);
+          }, remainingTime);
+          return () => clearTimeout(timer);
+        } else {
+          localStorage.removeItem('lastUpdatedProduct');
+        }
+      }
+    } catch (e) {
+      console.error('Failed to parse lastUpdatedProduct from localStorage', e);
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('productsListState', JSON.stringify({
+      page: currentPage,
+      filterCatalogue,
+      filterSubCatalogue,
+      filterStatus,
+      search: searchInput
+    }));
+  }, [currentPage, filterCatalogue, filterSubCatalogue, filterStatus, searchInput]);
 
   useEffect(() => {
     fetchCatalogues();
@@ -42,7 +89,6 @@ export const Products = () => {
   useEffect(() => {
     const t = setTimeout(() => {
       setSearchTerm(searchInput.trim());
-      setCurrentPage(1);
     }, 400);
     return () => clearTimeout(t);
   }, [searchInput]);
@@ -74,6 +120,7 @@ export const Products = () => {
   };
 
   const fetchProducts = async () => {
+    console.log('fetchProducts called. currentPage:', currentPage, 'searchTerm:', searchTerm);
     try {
       setLoading(true);
       const response = await api.get(apiEndpoints.products.list, {
@@ -198,9 +245,7 @@ export const Products = () => {
   const startItem = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endItem = Math.min(currentPage * pageSize, total);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [filterCatalogue, filterSubCatalogue, filterStatus]);
+
 
   return (
     <div className="space-y-6">
@@ -214,7 +259,15 @@ export const Products = () => {
             <FileSpreadsheet className="w-4 h-4" />
             Bulk upload (Excel/CSV)
           </Button>
-          <Button onClick={() => navigate('/products/new')}>
+          <Button onClick={() => navigate('/products/new', {
+            state: {
+              page: currentPage,
+              filterCatalogue,
+              filterSubCatalogue,
+              filterStatus,
+              search: searchInput
+            }
+          })}>
             <Plus className="w-4 h-4" />
             Add Product
           </Button>
@@ -228,7 +281,10 @@ export const Products = () => {
             <Input
               placeholder="Search by name or SKU..."
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                setCurrentPage(1);
+              }}
               className="pl-10"
             />
           </div>
@@ -236,7 +292,10 @@ export const Products = () => {
             <div className="w-[160px]">
               <Select
                 value={filterCatalogue}
-                onChange={(e) => setFilterCatalogue(e.target.value)}
+                onChange={(e) => {
+                  setFilterCatalogue(e.target.value);
+                  setCurrentPage(1);
+                }}
               >
                 <option value="all">All catalogues</option>
                 {catalogues.map((cat) => (
@@ -247,7 +306,10 @@ export const Products = () => {
             <div className="w-[180px]">
               <Select
                 value={filterSubCatalogue}
-                onChange={(e) => setFilterSubCatalogue(e.target.value)}
+                onChange={(e) => {
+                  setFilterSubCatalogue(e.target.value);
+                  setCurrentPage(1);
+                }}
               >
                 <option value="all">All sub catalogues</option>
                 {subCatalogues.map((sub) => (
@@ -260,7 +322,10 @@ export const Products = () => {
             <div className="w-[140px]">
               <Select
                 value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
+                onChange={(e) => {
+                  setFilterStatus(e.target.value);
+                  setCurrentPage(1);
+                }}
               >
                 <option value="all">All status</option>
                 <option value="PUBLISHED">Published</option>
@@ -293,78 +358,99 @@ export const Products = () => {
                   </TableCell>
                 </TableRow>
               ) : (
-                paginatedProducts.map((product) => (
-                  <TableRow key={product.id}>
-                    <TableCell>
-                      {product.images?.[0]?.url ? (
-                        <img
-                          src={product.images[0].url}
-                          alt={product.name}
-                          className="w-16 h-16 object-cover rounded"
-                        />
-                      ) : (
-                        <div className="w-16 h-16 bg-gray-200 dark:bg-gray-700 rounded flex items-center justify-center">
-                          <span className="text-xs text-gray-400">No image</span>
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell
-                      className="font-medium max-w-[200px] truncate"
-                      title={product.name || ''}
+                paginatedProducts.map((product) => {
+                  const isHighlighted = product.id === highlightedProductId;
+                  return (
+                    <TableRow
+                      key={product.id}
+                      className={isHighlighted ? 'bg-green-50/80 dark:bg-green-950/30 hover:bg-green-100/80 dark:hover:bg-green-950/50' : ''}
                     >
-                      {product.name}
-                    </TableCell>
-                    <TableCell className="max-w-[140px] truncate" title={product.sku}>{product.sku}</TableCell>
-                    <TableCell>
-                      <span className="text-sm text-gray-600 dark:text-gray-400">
-                        {(product.subCatalogueId || product.subCatalogue?.id)
-                          ? [product.subCatalogue?.catalogue?.title || product.catalogue?.title, product.subCatalogue?.title].filter(Boolean).join(' › ') || '—'
-                          : product.catalogue?.title || '—'}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          product.status === 'PUBLISHED'
-                            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                            : product.status === 'COMING_SOON'
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                              : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
-                        }`}
+                      <TableCell>
+                        {product.images?.[0]?.url ? (
+                          <img
+                            src={product.images[0].url}
+                            alt={product.name}
+                            className="w-16 h-16 object-cover rounded"
+                          />
+                        ) : (
+                          <div className="w-16 h-16 bg-gray-200 dark:bg-gray-700 rounded flex items-center justify-center">
+                            <span className="text-xs text-gray-400">No image</span>
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell
+                        className="font-medium max-w-[200px] truncate"
+                        title={product.name || ''}
                       >
-                        {product.status === 'COMING_SOON' ? 'Coming soon' : product.status}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => navigate(`/products/${product.id}`)}
-                          title="Edit"
+                        <div className="flex items-center gap-2">
+                          <span className="truncate">{product.name}</span>
+                          {isHighlighted && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200 border border-green-200 dark:border-green-800/80 animate-pulse flex-shrink-0">
+                              Updated
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-[140px] truncate" title={product.sku}>{product.sku}</TableCell>
+                      <TableCell>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">
+                          {(product.subCatalogueId || product.subCatalogue?.id)
+                            ? [product.subCatalogue?.catalogue?.title || product.catalogue?.title, product.subCatalogue?.title].filter(Boolean).join(' › ') || '—'
+                            : product.catalogue?.title || '—'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            product.status === 'PUBLISHED'
+                              ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                              : product.status === 'COMING_SOON'
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
+                          }`}
                         >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDuplicate(product)}
-                          title="Duplicate"
-                        >
-                          <Copy className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteModal({ isOpen: true, product })}
-                          title="Delete"
-                        >
-                          <Trash2 className="w-4 h-4 text-red-600" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
+                          {product.status === 'COMING_SOON' ? 'Coming soon' : product.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => navigate(`/products/${product.id}`, {
+                              state: {
+                                page: currentPage,
+                                filterCatalogue,
+                                filterSubCatalogue,
+                                filterStatus,
+                                search: searchInput
+                              }
+                            })}
+                            title="Edit"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDuplicate(product)}
+                            title="Duplicate"
+                          >
+                            <Copy className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteModal({ isOpen: true, product })}
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4 text-red-600" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>

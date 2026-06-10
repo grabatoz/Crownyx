@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -39,6 +39,7 @@ const productSchema = yup.object().shape({
 export const ProductForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isEdit = !!id;
   const [catalogues, setCatalogues] = useState([]);
   const [subCatalogues, setSubCatalogues] = useState([]);
@@ -181,11 +182,25 @@ export const ProductForm = () => {
       if (isEdit) {
         await api.patch(apiEndpoints.products.update(id), payload);
         toast.success('Product updated successfully');
+        const updateInfo = {
+          id: id,
+          timestamp: Date.now()
+        };
+        localStorage.setItem('lastUpdatedProduct', JSON.stringify(updateInfo));
       } else {
         await api.post(apiEndpoints.products.create, payload);
         toast.success('Product created successfully');
       }
-      navigate('/products');
+      const returnState = location.state || (() => {
+        try {
+          const stored = localStorage.getItem('productsListState');
+          return stored ? JSON.parse(stored) : null;
+        } catch (e) {
+          return null;
+        }
+      })();
+      console.log('ProductForm onSubmit redirecting back. location.state:', location.state, 'returnState:', returnState);
+      navigate('/products', { state: returnState });
     } catch (error) {
       console.error('Error saving product:', error);
       toast.error('Failed to save product');
@@ -580,7 +595,17 @@ export const ProductForm = () => {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => navigate('/products')}
+                onClick={() => {
+                  const returnState = location.state || (() => {
+                    try {
+                      const stored = localStorage.getItem('productsListState');
+                      return stored ? JSON.parse(stored) : null;
+                    } catch (e) {
+                      return null;
+                    }
+                  })();
+                  navigate('/products', { state: returnState });
+                }}
               >
                 Cancel
               </Button>
