@@ -48,10 +48,24 @@ export const ProductForm = () => {
   const [activeTab, setActiveTab] = useState('basic');
   const [suppressSubmit, setSuppressSubmit] = useState(false);
   const [images, setImages] = useState([]);
+  const [shortDescription, setShortDescription] = useState('');
   const [detailedDescription, setDetailedDescription] = useState('');
   const [specifications, setSpecifications] = useState(['']);
   const [keyFeatures, setKeyFeatures] = useState([{ label: '', value: '' }]);
   const [featureDetails, setFeatureDetails] = useState([{ mode: 'imageText', title: '', description: '', image: '' }]);
+
+  // Variations States
+  const [variationLabel, setVariationLabel] = useState('');
+  const [variationLayout, setVariationLayout] = useState('BUTTONS');
+  const [variations, setVariations] = useState([]);
+  const [modelLabel, setModelLabel] = useState('');
+  const [modelLayout, setModelLayout] = useState('BUTTONS');
+  const [models, setModels] = useState([]);
+  const [colorLayout, setColorLayout] = useState('CARDS');
+  const [colors, setColors] = useState([]);
+  const [osLayout, setOsLayout] = useState('BUTTONS');
+  const [osOptions, setOsOptions] = useState([]);
+  const [allProductsList, setAllProductsList] = useState([]);
 
   const {
     register,
@@ -68,16 +82,33 @@ export const ProductForm = () => {
       hasDetailPage: true,
       catalogueId: '',
       subCatalogueId: '',
+      isActive: true,
+      canPurchase: true,
+      showStockOut: true,
+      refundable: true,
+      hideFromShop: false,
     },
   });
 
   useEffect(() => {
     fetchCatalogues();
     fetchSubCatalogues();
+    fetchAllProducts();
     if (isEdit) {
       fetchProduct();
     }
   }, [id]);
+
+  const fetchAllProducts = async () => {
+    try {
+      const response = await api.get(apiEndpoints.products.list, { params: { limit: 1000 } });
+      const res = response.data;
+      const list = Array.isArray(res) ? res : (res?.data ?? []);
+      setAllProductsList(list.filter(p => p.id !== id));
+    } catch (error) {
+      console.error('Error fetching all products:', error);
+    }
+  };
 
   const fetchCatalogues = async () => {
     try {
@@ -123,6 +154,7 @@ export const ProductForm = () => {
       }
       
       setImages(product.images || []);
+      setShortDescription(product.description || '');
       setDetailedDescription(product.detailedDescription || '');
       setSpecifications(
         product.keyFeatures?.length
@@ -131,6 +163,17 @@ export const ProductForm = () => {
       );
       setKeyFeatures(product.specifications?.length ? product.specifications.map((s) => ({ label: s.label || '', value: s.value || '' })) : [{ label: '', value: '' }]);
       setFeatureDetails(product.featureDetails?.length ? product.featureDetails.map((fd) => ({ mode: fd.mode || 'imageText', title: fd.title || '', description: fd.description || '', image: fd.image || '' })) : [{ mode: 'imageText', title: '', description: '', image: '' }]);
+      
+      setVariationLabel(product.variationLabel || '');
+      setVariationLayout(product.variationLayout || 'BUTTONS');
+      setVariations(product.variations || []);
+      setModelLabel(product.modelLabel || '');
+      setModelLayout(product.modelLayout || 'BUTTONS');
+      setModels(product.models || []);
+      setColorLayout(product.colorLayout || 'CARDS');
+      setColors(product.colors || []);
+      setOsLayout(product.osLayout || 'BUTTONS');
+      setOsOptions(product.osOptions || []);
     } catch (error) {
       console.error('Error fetching product:', error);
       toast.error('Failed to load product');
@@ -157,7 +200,7 @@ export const ProductForm = () => {
         subCatalogueId: assignmentType === 'subCatalogue' ? data.subCatalogueId : undefined,
         tagline: data.tagline || undefined,
         ctaLink: data.ctaLink || undefined,
-        description: data.description || undefined,
+        description: shortDescription || undefined,
         detailedDescription: detailedDescription || undefined,
         discount: Number(data.discount) || 0,
         brand: data.brand || undefined,
@@ -176,6 +219,37 @@ export const ProductForm = () => {
           description: f.mode === 'imageOnly' ? null : (f.description || null),
           image: typeof f.image === 'string' ? f.image : (f.image?.url ?? f.image),
           order: i,
+        })),
+        isActive: data.isActive ?? true,
+        canPurchase: data.canPurchase ?? true,
+        showStockOut: data.showStockOut ?? true,
+        refundable: data.refundable ?? true,
+        hideFromShop: data.hideFromShop ?? false,
+        variationLabel: variationLabel || null,
+        variationLayout: variationLayout,
+        variations: variations.filter(v => v.linkedProductId && v.label).map((v) => ({
+          label: v.label,
+          linkedProductId: v.linkedProductId,
+        })),
+        modelLabel: modelLabel || null,
+        modelLayout: modelLayout,
+        models: models.filter(m => m.linkedProductId && m.label).map((m) => ({
+          label: m.label,
+          linkedProductId: m.linkedProductId,
+        })),
+        colorLayout: colorLayout,
+        colors: colors.filter(c => c.color).map((c) => ({
+          color: c.color,
+          image: c.image ? (typeof c.image === 'string' ? c.image : (c.image.url ?? null)) : null,
+          price: c.price != null && c.price !== '' ? Number(c.price) : null,
+          stock: c.stock != null ? Number(c.stock) : 0,
+        })),
+        osLayout: osLayout,
+        osOptions: osOptions.filter(o => o.name).map((o) => ({
+          name: o.name,
+          image: o.image ? (typeof o.image === 'string' ? o.image : (o.image.url ?? null)) : null,
+          price: o.price != null && o.price !== '' ? Number(o.price) : null,
+          stock: o.stock != null ? Number(o.stock) : 0,
         })),
       };
 
@@ -209,13 +283,40 @@ export const ProductForm = () => {
     }
   };
 
+  const renderLayoutToggle = (label, currentVal, onChange) => (
+    <div className="flex items-center gap-3 bg-white dark:bg-gray-800 p-2 rounded-lg border border-gray-150 dark:border-gray-700 shadow-sm">
+      <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Layout:</span>
+      <div className="flex gap-3">
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="radio"
+            checked={currentVal === 'BUTTONS'}
+            onChange={() => onChange('BUTTONS')}
+            className="text-primary-600 focus:ring-primary-500 w-4 h-4"
+          />
+          <span className="text-xs font-medium text-gray-700 dark:text-gray-300">Buttons</span>
+        </label>
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="radio"
+            checked={currentVal === 'CARDS'}
+            onChange={() => onChange('CARDS')}
+            className="text-primary-600 focus:ring-primary-500 w-4 h-4"
+          />
+          <span className="text-xs font-medium text-gray-700 dark:text-gray-300">Cards</span>
+        </label>
+      </div>
+    </div>
+  );
+
   const tabs = [
     { id: 'basic', label: 'Basic Info' },
     { id: 'images', label: 'Images' },
-    { id: 'description', label: 'Description' },
+    { id: 'description', label: 'Description & Metadata' },
     { id: 'specs', label: 'Key Features' },
     { id: 'keyFeatures', label: 'Specifications' },
     { id: 'featureDetails', label: 'Feature Details' },
+    { id: 'variations', label: 'Variations & Models' },
   ];
 
   const currentTabIndex = tabs.findIndex((t) => t.id === activeTab);
@@ -377,11 +478,6 @@ export const ProductForm = () => {
                   error={errors.ctaLink?.message}
                   placeholder="e.g. /products/123 or https://..."
                 />
-                <Textarea
-                  label="Short Description"
-                  {...register('description')}
-                  error={errors.description?.message}
-                />
                 <Select
                   label="Status *"
                   {...register('status')}
@@ -392,14 +488,6 @@ export const ProductForm = () => {
                   <option value="COMING_SOON">Coming soon</option>
                 </Select>
                 <div className="flex flex-wrap gap-6 pt-2">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      {...register('isFeatured')}
-                      className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                    />
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Featured product</span>
-                  </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -424,14 +512,104 @@ export const ProductForm = () => {
             )}
 
             {activeTab === 'description' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Detailed Description
-                </label>
-                <SimpleRichTextEditor
-                  value={detailedDescription}
-                  onChange={setDetailedDescription}
-                />
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Short Description
+                  </label>
+                  <SimpleRichTextEditor
+                    value={shortDescription}
+                    onChange={setShortDescription}
+                    placeholder="Brief product description"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Description
+                  </label>
+                  <SimpleRichTextEditor
+                    value={detailedDescription}
+                    onChange={setDetailedDescription}
+                    placeholder="Enter detailed product description with images..."
+                  />
+                </div>
+                
+                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-3">Product Flags &amp; Metadata</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <label className="flex items-start gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-150 dark:border-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                      <input
+                        type="checkbox"
+                        {...register('isActive')}
+                        className="rounded border-gray-300 dark:border-gray-600 text-primary-600 focus:ring-primary-500 mt-1"
+                      />
+                      <div>
+                        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">Active</span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Product will be visible on the store</p>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-150 dark:border-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                      <input
+                        type="checkbox"
+                        {...register('canPurchase')}
+                        className="rounded border-gray-300 dark:border-gray-600 text-primary-600 focus:ring-primary-500 mt-1"
+                      />
+                      <div>
+                        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">Can Purchase</span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Enable direct cart checkouts for customers</p>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-150 dark:border-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                      <input
+                        type="checkbox"
+                        {...register('showStockOut')}
+                        className="rounded border-gray-300 dark:border-gray-600 text-primary-600 focus:ring-primary-500 mt-1"
+                      />
+                      <div>
+                        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">Show Stock Out</span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Show &quot;Out of Stock&quot; when stock is zero</p>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-150 dark:border-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                      <input
+                        type="checkbox"
+                        {...register('refundable')}
+                        className="rounded border-gray-300 dark:border-gray-600 text-primary-600 focus:ring-primary-500 mt-1"
+                      />
+                      <div>
+                        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">Refundable</span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Allows customers to request refunds</p>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-150 dark:border-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                      <input
+                        type="checkbox"
+                        {...register('isFeatured')}
+                        className="rounded border-gray-300 dark:border-gray-600 text-primary-600 focus:ring-primary-500 mt-1"
+                      />
+                      <div>
+                        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">Featured</span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Showcase on landing page hero sections</p>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-3 cursor-pointer p-3 bg-gray-50 dark:bg-gray-800/40 rounded-lg border border-gray-150 dark:border-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                      <input
+                        type="checkbox"
+                        {...register('hideFromShop')}
+                        className="rounded border-gray-300 dark:border-gray-600 text-primary-600 focus:ring-primary-500 mt-1"
+                      />
+                      <div>
+                        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">Hide from Shop</span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">(accessible via variations &amp; direct link only)</p>
+                      </div>
+                    </label>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -473,47 +651,78 @@ export const ProductForm = () => {
 
             {activeTab === 'keyFeatures' && (
               <div className="space-y-4">
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Add technical specifications for this product (e.g. Material, Dimensions). Same structure: Label + Value.
-                </p>
-                {keyFeatures.map((kf, index) => (
-                  <div key={index} className="grid grid-cols-2 gap-4">
-                    <Input
-                      placeholder="Label"
-                      value={kf.label}
-                      onChange={(e) => {
-                        const newKf = [...keyFeatures];
-                        newKf[index].label = e.target.value;
-                        setKeyFeatures(newKf);
-                      }}
-                    />
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="Value"
-                        value={kf.value}
-                        onChange={(e) => {
-                          const newKf = [...keyFeatures];
-                          newKf[index].value = e.target.value;
-                          setKeyFeatures(newKf);
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        variant="danger"
-                        onClick={() => setKeyFeatures(keyFeatures.filter((_, i) => i !== index))}
-                      >
-                        Remove
-                      </Button>
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    Add technical specifications for this product (e.g. processor, RAM, storage, etc.).
+                  </p>
+                  {keyFeatures.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setKeyFeatures([...keyFeatures, { label: '', value: '' }])}
+                    >
+                      Add Specification
+                    </Button>
+                  )}
+                </div>
+
+                {keyFeatures.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-10 bg-gray-50/50 dark:bg-gray-800/20">
+                    <div
+                      className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 mb-4 cursor-pointer hover:scale-105 transition-transform"
+                      onClick={() => setKeyFeatures([{ label: '', value: '' }])}
+                    >
+                      <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                      </svg>
                     </div>
+                    <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-1">No specifications added yet</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 text-center max-w-sm">
+                      Add product specifications like processor, RAM, storage, etc.
+                    </p>
+                    <Button
+                      type="button"
+                      onClick={() => setKeyFeatures([{ label: '', value: '' }])}
+                    >
+                      Add First Specification
+                    </Button>
                   </div>
-                ))}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setKeyFeatures([...keyFeatures, { label: '', value: '' }])}
-                >
-                  Add Specification
-                </Button>
+                ) : (
+                  <div className="space-y-3">
+                    {keyFeatures.map((kf, index) => (
+                      <div key={index} className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-150 dark:border-gray-700 shadow-sm relative group">
+                        <Input
+                          placeholder="Specification Name (e.g. RAM)"
+                          value={kf.label}
+                          onChange={(e) => {
+                            const newKf = [...keyFeatures];
+                            newKf[index].label = e.target.value;
+                            setKeyFeatures(newKf);
+                          }}
+                        />
+                        <div className="flex gap-2 items-center">
+                          <Input
+                            placeholder="Specification Value (e.g. 16GB)"
+                            value={kf.value}
+                            onChange={(e) => {
+                              const newKf = [...keyFeatures];
+                              newKf[index].value = e.target.value;
+                              setKeyFeatures(newKf);
+                            }}
+                            className="flex-1"
+                          />
+                          <Button
+                            type="button"
+                            variant="danger"
+                            onClick={() => setKeyFeatures(keyFeatures.filter((_, i) => i !== index))}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -588,6 +797,385 @@ export const ProductForm = () => {
                 >
                   Add Feature Detail
                 </Button>
+              </div>
+            )}
+
+            {activeTab === 'variations' && (
+              <div className="space-y-8">
+                {/* Group 1: Product Variations */}
+                <div className="p-6 bg-emerald-50/50 dark:bg-emerald-950/10 rounded-xl border border-emerald-200 dark:border-emerald-800/30 text-emerald-800 dark:text-emerald-300 space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-bold text-emerald-900 dark:text-emerald-200">Product Variations</h3>
+                      <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">Link this product with other specific variations like RAM, Storage, etc.</p>
+                    </div>
+                    {renderLayoutToggle('Display Layout', variationLayout, setVariationLayout)}
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-emerald-800 dark:text-emerald-300 mb-1.5 uppercase tracking-wider">This Product's Variation Label</label>
+                      <Input
+                        placeholder="e.g., 16GB RAM, 512GB SSD, Black Color"
+                        value={variationLabel}
+                        onChange={(e) => setVariationLabel(e.target.value)}
+                        className="bg-white dark:bg-gray-800 border-emerald-200 dark:border-emerald-800/50 focus:border-emerald-500 focus:ring-emerald-500"
+                      />
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400/80 mt-1">
+                        Important Notice: This label will appear as a selectable option when customers view any linked product.
+                      </p>
+                    </div>
+
+                    {variations.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center border border-dashed border-emerald-300 dark:border-emerald-800/50 rounded-xl p-8 bg-emerald-50/20 dark:bg-emerald-950/5">
+                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 mb-4">No variations added yet</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setVariations([...variations, { label: '', linkedProductId: '' }])}
+                          className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/20"
+                        >
+                          Add First Variation
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {variations.map((v, index) => (
+                          <div key={index} className="flex flex-col md:flex-row gap-3 items-center bg-white dark:bg-gray-800/85 p-3 rounded-lg border border-emerald-100 dark:border-emerald-900/30 shadow-sm w-full">
+                            <div className="flex-1 w-full">
+                              <Select
+                                value={v.linkedProductId}
+                                onChange={(e) => {
+                                  const newV = [...variations];
+                                  newV[index].linkedProductId = e.target.value;
+                                  setVariations(newV);
+                                }}
+                              >
+                                <option value="">Select Target Product</option>
+                                {allProductsList.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name} ({p.sku})
+                                  </option>
+                                ))}
+                              </Select>
+                            </div>
+                            <div className="flex-1 w-full">
+                              <Input
+                                placeholder="e.g. 32GB RAM, 1TB SSD"
+                                value={v.label}
+                                onChange={(e) => {
+                                  const newV = [...variations];
+                                  newV[index].label = e.target.value;
+                                  setVariations(newV);
+                                }}
+                              />
+                            </div>
+                            <Button
+                              type="button"
+                              variant="danger"
+                              onClick={() => setVariations(variations.filter((_, i) => i !== index))}
+                              className="w-full md:w-auto"
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        ))}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setVariations([...variations, { label: '', linkedProductId: '' }])}
+                          className="mt-2"
+                        >
+                          Add Variation
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Group 2: Available Models */}
+                <div className="p-6 bg-gray-50/50 dark:bg-gray-800/10 rounded-xl border border-gray-200 dark:border-gray-700/50 space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">Available Models</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Link this product with other available models customers can compare or select</p>
+                    </div>
+                    {renderLayoutToggle('Display Layout', modelLayout, setModelLayout)}
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5 uppercase tracking-wider">This Product's Available Model Label</label>
+                      <Input
+                        placeholder="e.g., 16GB RAM, 512GB SSD, Black Color"
+                        value={modelLabel}
+                        onChange={(e) => setModelLabel(e.target.value)}
+                      />
+                    </div>
+
+                    {models.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 bg-gray-50/20 dark:bg-gray-800/5">
+                        <span className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-4">No available models added yet</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setModels([...models, { label: '', linkedProductId: '' }])}
+                        >
+                          Add First Model
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {models.map((m, index) => (
+                          <div key={index} className="flex flex-col md:flex-row gap-3 items-center bg-white dark:bg-gray-800/85 p-3 rounded-lg border border-gray-100 dark:border-gray-700/50 shadow-sm w-full">
+                            <div className="flex-1 w-full">
+                              <Select
+                                value={m.linkedProductId}
+                                onChange={(e) => {
+                                  const newM = [...models];
+                                  newM[index].linkedProductId = e.target.value;
+                                  setModels(newM);
+                                }}
+                              >
+                                <option value="">Select Target Model Product</option>
+                                {allProductsList.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name} ({p.sku})
+                                  </option>
+                                ))}
+                              </Select>
+                            </div>
+                            <div className="flex-1 w-full">
+                              <Input
+                                placeholder="e.g. Core i7 Model"
+                                value={m.label}
+                                onChange={(e) => {
+                                  const newM = [...models];
+                                  newM[index].label = e.target.value;
+                                  setModels(newM);
+                                }}
+                              />
+                            </div>
+                            <Button
+                              type="button"
+                              variant="danger"
+                              onClick={() => setModels(models.filter((_, i) => i !== index))}
+                              className="w-full md:w-auto"
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        ))}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setModels([...models, { label: '', linkedProductId: '' }])}
+                          className="mt-2"
+                        >
+                          Add Model
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Group 3: Color Variations */}
+                <div className="p-6 bg-purple-50/50 dark:bg-purple-950/10 rounded-xl border border-purple-200 dark:border-purple-800/30 text-purple-800 dark:text-purple-300 space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-bold text-purple-900 dark:text-purple-200">Color Variations</h3>
+                      <p className="text-xs text-purple-700 dark:text-purple-400 mt-0.5">Add different colors with their own images, prices, and stock levels</p>
+                    </div>
+                    {renderLayoutToggle('Display Layout', colorLayout, setColorLayout)}
+                  </div>
+
+                  <div className="space-y-4">
+                    {colors.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center border border-dashed border-purple-300 dark:border-purple-800/50 rounded-xl p-8 bg-purple-50/20 dark:bg-purple-950/5">
+                        <span className="text-xs font-medium text-purple-700 dark:text-purple-400 mb-4">No color variations added</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setColors([...colors, { color: '', image: '', price: '', stock: 0 }])}
+                          className="border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-400 dark:hover:bg-purple-950/20"
+                        >
+                          Add First Color
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {colors.map((c, index) => (
+                          <Card key={index} className="p-4 border-purple-100 dark:border-purple-900/30 bg-white dark:bg-gray-800/85">
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                              <div className="space-y-3 lg:col-span-2">
+                                <Input
+                                  label="Color Name / Hex Code"
+                                  placeholder="e.g. Midnight Black or #000000"
+                                  value={c.color}
+                                  onChange={(e) => {
+                                    const newColors = [...colors];
+                                    newColors[index].color = e.target.value;
+                                    setColors(newColors);
+                                  }}
+                                />
+                                <div className="grid grid-cols-2 gap-4">
+                                  <Input
+                                    label="Price (Override)"
+                                    placeholder="Leave blank to use default"
+                                    type="number"
+                                    value={c.price || ''}
+                                    onChange={(e) => {
+                                      const newColors = [...colors];
+                                      newColors[index].price = e.target.value;
+                                      setColors(newColors);
+                                    }}
+                                  />
+                                  <Input
+                                    label="Stock Level"
+                                    type="number"
+                                    value={c.stock}
+                                    onChange={(e) => {
+                                      const newColors = [...colors];
+                                      newColors[index].stock = e.target.value;
+                                      setColors(newColors);
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                              <div className="w-full">
+                                <label className="block text-sm font-semibold text-purple-800 dark:text-purple-300 mb-2">Color Image</label>
+                                <ImageUpload
+                                  value={c.image ? [c.image] : []}
+                                  onChange={(val) => {
+                                    const newColors = [...colors];
+                                    newColors[index].image = Array.isArray(val) ? val[0] : val;
+                                    setColors(newColors);
+                                  }}
+                                  multiple={false}
+                                />
+                              </div>
+                            </div>
+                            <div className="flex justify-end mt-4 pt-3 border-t border-purple-100 dark:border-purple-900/30">
+                              <Button
+                                type="button"
+                                variant="danger"
+                                onClick={() => setColors(colors.filter((_, i) => i !== index))}
+                              >
+                                Remove Color
+                              </Button>
+                            </div>
+                          </Card>
+                        ))}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setColors([...colors, { color: '', image: '', price: '', stock: 0 }])}
+                        >
+                          Add Color
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Group 4: Windows or DOS Variations */}
+                <div className="p-6 bg-sky-50/50 dark:bg-sky-950/10 rounded-xl border border-sky-200 dark:border-sky-800/30 text-sky-800 dark:text-sky-300 space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-bold text-sky-900 dark:text-sky-200">Windows or DOS Variations</h3>
+                      <p className="text-xs text-sky-700 dark:text-sky-400 mt-0.5">Add different OS options with their own images, prices, and stock levels</p>
+                    </div>
+                    {renderLayoutToggle('Display Layout', osLayout, setOsLayout)}
+                  </div>
+
+                  <div className="space-y-4">
+                    {osOptions.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center border border-dashed border-sky-300 dark:border-sky-800/50 rounded-xl p-8 bg-sky-50/20 dark:bg-sky-950/5">
+                        <span className="text-xs font-medium text-sky-700 dark:text-sky-400 mb-4">No Windows/DOS variations added</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setOsOptions([...osOptions, { name: '', image: '', price: '', stock: 0 }])}
+                          className="border-sky-300 text-sky-700 hover:bg-sky-50 dark:border-sky-800 dark:text-sky-400 dark:hover:bg-sky-950/20"
+                        >
+                          Add First OS Option
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {osOptions.map((o, index) => (
+                          <Card key={index} className="p-4 border-sky-100 dark:border-sky-900/30 bg-white dark:bg-gray-800/85">
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                              <div className="space-y-3 lg:col-span-2">
+                                <Input
+                                  label="OS Name (e.g. Windows 11 Pro, FreeDOS)"
+                                  placeholder="e.g. Windows 11 Home"
+                                  value={o.name}
+                                  onChange={(e) => {
+                                    const newOs = [...osOptions];
+                                    newOs[index].name = e.target.value;
+                                    setOsOptions(newOs);
+                                  }}
+                                />
+                                <div className="grid grid-cols-2 gap-4">
+                                  <Input
+                                    label="Price (Override)"
+                                    placeholder="Leave blank to use default"
+                                    type="number"
+                                    value={o.price || ''}
+                                    onChange={(e) => {
+                                      const newOs = [...osOptions];
+                                      newOs[index].price = e.target.value;
+                                      setOsOptions(newOs);
+                                    }}
+                                  />
+                                  <Input
+                                    label="Stock Level"
+                                    type="number"
+                                    value={o.stock}
+                                    onChange={(e) => {
+                                      const newOs = [...osOptions];
+                                      newOs[index].stock = e.target.value;
+                                      setOsOptions(newOs);
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                              <div className="w-full">
+                                <label className="block text-sm font-semibold text-sky-800 dark:text-sky-300 mb-2">OS Badge Image</label>
+                                <ImageUpload
+                                  value={o.image ? [o.image] : []}
+                                  onChange={(val) => {
+                                    const newOs = [...osOptions];
+                                    newOs[index].image = Array.isArray(val) ? val[0] : val;
+                                    setOsOptions(newOs);
+                                  }}
+                                  multiple={false}
+                                />
+                              </div>
+                            </div>
+                            <div className="flex justify-end mt-4 pt-3 border-t border-sky-100 dark:border-sky-900/30">
+                              <Button
+                                type="button"
+                                variant="danger"
+                                onClick={() => setOsOptions(osOptions.filter((_, i) => i !== index))}
+                              >
+                                Remove OS Option
+                              </Button>
+                            </div>
+                          </Card>
+                        ))}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setOsOptions([...osOptions, { name: '', image: '', price: '', stock: 0 }])}
+                        >
+                          Add OS Option
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
 

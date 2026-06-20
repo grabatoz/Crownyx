@@ -5,7 +5,7 @@ import { Button } from '../common/Button';
  * Lightweight rich text editor using contenteditable and document.execCommand.
  * Supports bold, italic, lists, links, and images. Replaces TipTap (~330KB) with ~2KB.
  */
-export const SimpleRichTextEditor = ({ value, onChange }) => {
+export const SimpleRichTextEditor = ({ value, onChange, placeholder }) => {
   const editorRef = useRef(null);
   const isInternalChange = useRef(false);
 
@@ -69,7 +69,8 @@ export const SimpleRichTextEditor = ({ value, onChange }) => {
         suppressContentEditableWarning
         onInput={notifyChange}
         onBlur={notifyChange}
-        className="prose dark:prose-invert max-w-none p-4 min-h-[200px] focus:outline-none [&_img]:max-w-full [&_img]:h-auto"
+        placeholder={placeholder}
+        className="prose dark:prose-invert max-w-none p-4 min-h-[200px] focus:outline-none [&_img]:max-w-full [&_img]:h-auto empty:before:content-[attr(placeholder)] empty:before:text-gray-400 dark:empty:before:text-gray-500 empty:before:pointer-events-none empty:before:block"
       />
     </div>
   );
