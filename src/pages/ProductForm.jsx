@@ -6,6 +6,7 @@ import * as yup from 'yup';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
+import { SearchSelect } from '../components/common/SearchSelect';
 import { Textarea } from '../components/common/Textarea';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/common/Card';
 import { ImageUpload } from '../components/common/ImageUpload';
@@ -842,24 +843,19 @@ export const ProductForm = () => {
                       <div className="space-y-3">
                         {variations.map((v, index) => (
                           <div key={index} className="flex flex-col md:flex-row gap-3 items-center bg-white dark:bg-gray-800/85 p-3 rounded-lg border border-emerald-100 dark:border-emerald-900/30 shadow-sm w-full">
-                            <div className="flex-1 w-full">
-                              <Select
+                            <div className="flex-1 w-full min-w-0">
+                              <SearchSelect
+                                options={allProductsList}
                                 value={v.linkedProductId}
-                                onChange={(e) => {
+                                onChange={(val) => {
                                   const newV = [...variations];
-                                  newV[index].linkedProductId = e.target.value;
+                                  newV[index].linkedProductId = val;
                                   setVariations(newV);
                                 }}
-                              >
-                                <option value="">Select Target Product</option>
-                                {allProductsList.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.name} ({p.sku})
-                                  </option>
-                                ))}
-                              </Select>
+                                placeholder="Select Target Product"
+                              />
                             </div>
-                            <div className="flex-1 w-full">
+                            <div className="flex-1 w-full min-w-0">
                               <Input
                                 placeholder="e.g. 32GB RAM, 1TB SSD"
                                 value={v.label}
@@ -928,24 +924,19 @@ export const ProductForm = () => {
                       <div className="space-y-3">
                         {models.map((m, index) => (
                           <div key={index} className="flex flex-col md:flex-row gap-3 items-center bg-white dark:bg-gray-800/85 p-3 rounded-lg border border-gray-100 dark:border-gray-700/50 shadow-sm w-full">
-                            <div className="flex-1 w-full">
-                              <Select
+                            <div className="flex-1 w-full min-w-0">
+                              <SearchSelect
+                                options={allProductsList}
                                 value={m.linkedProductId}
-                                onChange={(e) => {
+                                onChange={(val) => {
                                   const newM = [...models];
-                                  newM[index].linkedProductId = e.target.value;
+                                  newM[index].linkedProductId = val;
                                   setModels(newM);
                                 }}
-                              >
-                                <option value="">Select Target Model Product</option>
-                                {allProductsList.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.name} ({p.sku})
-                                  </option>
-                                ))}
-                              </Select>
+                                placeholder="Select Target Model Product"
+                              />
                             </div>
-                            <div className="flex-1 w-full">
+                            <div className="flex-1 w-full min-w-0">
                               <Input
                                 placeholder="e.g. Core i7 Model"
                                 value={m.label}
