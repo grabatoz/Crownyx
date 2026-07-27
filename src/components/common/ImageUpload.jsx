@@ -69,7 +69,7 @@ const uploadZoneContent = ({ uploading, fileInputRef, maxSize, handleFiles, hand
             or drag and drop
           </p>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-            {allowVideo ? 'PNG, JPG, GIF, MP4, WebM (images 5MB, videos 50MB)' : `PNG, JPG, GIF up to ${maxSize / 1024 / 1024}MB`}
+            {allowVideo ? 'PNG, JPG, GIF, MP4, WebM (up to 100MB)' : `PNG, JPG, GIF up to ${maxSize / 1024 / 1024}MB`}
           </p>
         </div>
       </>
@@ -78,7 +78,7 @@ const uploadZoneContent = ({ uploading, fileInputRef, maxSize, handleFiles, hand
 );
 
 
-export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1024 * 1024, videoMaxSize = 50 * 1024 * 1024, accept, acceptVideo = false, splitLayout = false, leftSlot = null }) => {
+export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 100 * 1024 * 1024, videoMaxSize = 100 * 1024 * 1024, accept, acceptVideo = false, splitLayout = false, leftSlot = null }) => {
   const resolvedAccept = accept ?? (acceptVideo ? 'image/*,video/*' : 'image/*');
   const effectiveMaxSize = (file) => (acceptVideo && file?.type?.startsWith('video/') ? videoMaxSize : maxSize);
   const normalizeValue = (val) => {
@@ -308,7 +308,7 @@ export const ImageUpload = ({ value, onChange, multiple = false, maxSize = 5 * 1
                 or drag and drop
               </p>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-                {acceptVideo ? 'PNG, JPG, GIF, MP4, WebM (images 5MB, videos 50MB)' : `PNG, JPG, GIF up to ${maxSize / 1024 / 1024}MB`}
+                {acceptVideo ? 'PNG, JPG, GIF, MP4, WebM (up to 100MB)' : `PNG, JPG, GIF up to ${maxSize / 1024 / 1024}MB`}
               </p>
             </div>
           </>
