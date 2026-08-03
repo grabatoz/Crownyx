@@ -148,6 +148,8 @@ export const ProductForm = () => {
           setValue(key, product[key]);
         }
       });
+      setValue('price', product.price != null ? product.price : '');
+      setValue('discount', product.discount != null ? product.discount : 0);
       if (hasSubCatalogue) {
         setValue('catalogueId', '');
       } else {
@@ -391,6 +393,24 @@ export const ProductForm = () => {
                     label="SKU *"
                     {...register('sku')}
                     error={errors.sku?.message}
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Input
+                    label="Price (AED)"
+                    type="number"
+                    step="0.01"
+                    placeholder="e.g. 299.99 (Leave blank for 'Price on request')"
+                    {...register('price')}
+                    error={errors.price?.message}
+                  />
+                  <Input
+                    label="Discount (%)"
+                    type="number"
+                    step="0.01"
+                    placeholder="e.g. 10 (0 for no discount)"
+                    {...register('discount')}
+                    error={errors.discount?.message}
                   />
                 </div>
                 <div className="space-y-4">

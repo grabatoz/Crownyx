@@ -345,6 +345,7 @@ export const Products = () => {
                 <TableHead>Image</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
+                <TableHead>Price</TableHead>
                 <TableHead>Catalogue / Sub Catalogue</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Actions</TableHead>
@@ -353,7 +354,7 @@ export const Products = () => {
             <TableBody>
               {filteredProducts.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan="6" className="text-center py-8 text-gray-500">
+                  <TableCell colSpan="7" className="text-center py-8 text-gray-500">
                     No products found
                   </TableCell>
                 </TableRow>
@@ -392,6 +393,20 @@ export const Products = () => {
                         </div>
                       </TableCell>
                       <TableCell className="max-w-[140px] truncate" title={product.sku}>{product.sku}</TableCell>
+                      <TableCell className="whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
+                        {product.price != null && product.price !== '' ? (
+                          <span>
+                            AED {Number(product.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {product.discount > 0 && (
+                              <span className="ml-1.5 text-xs font-semibold text-red-600 bg-red-50 dark:bg-red-950/50 dark:text-red-400 px-1.5 py-0.5 rounded">
+                                -{product.discount}%
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-400 dark:text-gray-500 italic">Price on request</span>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <span className="text-sm text-gray-600 dark:text-gray-400">
                           {(product.subCatalogueId || product.subCatalogue?.id)
