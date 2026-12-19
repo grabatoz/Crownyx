@@ -101,4 +101,12 @@ export const apiEndpoints = {
     update: (id) => `/sub-catalogue/${id}`,
     delete: (id) => `/sub-catalogue/${id}`,
   },
+  retailPartners: {
+    list: '/retail-partners',
+    create: '/retail-partners',
+    update: (id) => `/retail-partners/${id}`,
+    delete: (id) => `/retail-partners/${id}`,
+    reorder: '/retail-partners/reorder',
+    public: '/retail-partners/public',
+  },
 };
