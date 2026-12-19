@@ -15,6 +15,7 @@ const Carousel = lazy(() => import('./pages/Carousel').then((m) => ({ default: m
 const Catalogue = lazy(() => import('./pages/Catalogue').then((m) => ({ default: m.Catalogue })));
 const SubCatalogue = lazy(() => import('./pages/SubCatalogue').then((m) => ({ default: m.SubCatalogue })));
 const Branding = lazy(() => import('./pages/Branding').then((m) => ({ default: m.Branding })));
+const RetailPartners = lazy(() => import('./pages/RetailPartners').then((m) => ({ default: m.RetailPartners })));
 const Users = lazy(() => import('./pages/Users').then((m) => ({ default: m.Users })));
 
 const PageFallback = () => (
@@ -132,6 +133,18 @@ function App() {
                   <Layout>
                     <Suspense fallback={<PageFallback />}>
                       <Users />
+                    </Suspense>
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/retail-partners"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Suspense fallback={<PageFallback />}>
+                      <RetailPartners />
                     </Suspense>
                   </Layout>
                 </ProtectedRoute>
