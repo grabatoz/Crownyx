@@ -11,6 +11,7 @@ import {
   List,
   Users,
   Settings,
+  Store,
 } from '../../icons';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -27,6 +28,7 @@ const menuItems = [
   { path: '/sub-catalogue', icon: List, label: 'Sub Catalogue', adminOrEditorOnly: true },
   { path: '/products', icon: Package, label: 'Products' },
   { path: '/reviews', icon: MessageSquare, label: 'Reviews' },
+  { path: '/retail-partners', icon: Store, label: 'Available At' },
   { path: '/branding', icon: Settings, label: 'Site Settings' },
   { path: '/users', icon: Users, label: 'Users', adminOnly: true },
 ];
