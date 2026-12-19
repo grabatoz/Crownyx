@@ -9,6 +9,8 @@ export { default as BookOpen } from 'lucide-react/dist/esm/icons/book-open';
 export { default as Check } from 'lucide-react/dist/esm/icons/check';
 export { default as ChevronLeft } from 'lucide-react/dist/esm/icons/chevron-left';
 export { default as ChevronRight } from 'lucide-react/dist/esm/icons/chevron-right';
+export { default as ChevronUp } from 'lucide-react/dist/esm/icons/chevron-up';
+export { default as ChevronDown } from 'lucide-react/dist/esm/icons/chevron-down';
 export { default as Copy } from 'lucide-react/dist/esm/icons/copy';
 export { default as Edit } from 'lucide-react/dist/esm/icons/edit';
 export { default as Eye } from 'lucide-react/dist/esm/icons/eye';
