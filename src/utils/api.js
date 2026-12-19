@@ -71,6 +71,38 @@ const getPath = (url) => {
 // Mock API wrapper
 const createMockApi = () => {
   let mockCarouselSlides = [];
+  let mockRetailPartners = [
+    {
+      id: 'mock-partner-amazon',
+      name: 'Amazon',
+      logoUrl: '',
+      linkUrl: 'https://www.amazon.ae/stores/CROWNYX/page/D39BB82E-DD09-42C5-BB73-C9822545CE83?lp_asin=B0GZW6LXXC&ref_=ast_bln',
+      backgroundColor: '#ffffff',
+      logoFit: 'contain',
+      displayOrder: 0,
+      isActive: true,
+    },
+    {
+      id: 'mock-partner-noon',
+      name: 'Noon',
+      logoUrl: '',
+      linkUrl: 'https://www.noon.com/uae-en/~crownyx/',
+      backgroundColor: '#fcec00',
+      logoFit: 'cover',
+      displayOrder: 1,
+      isActive: true,
+    },
+    {
+      id: 'mock-partner-microless',
+      name: 'Microless',
+      logoUrl: '',
+      linkUrl: 'https://uae.microless.com/search/?query=CROWNYX',
+      backgroundColor: '#ffffff',
+      logoFit: 'contain',
+      displayOrder: 2,
+      isActive: true,
+    },
+  ];
 
   return {
     get: async (url, config) => {
@@ -124,6 +156,11 @@ const createMockApi = () => {
         }
         if (path === apiEndpoints.translations.export) {
           return mockApi.exportTranslations();
+        }
+
+        // Retail partners (Available At)
+        if (path === apiEndpoints.retailPartners.list) {
+          return { data: { data: [...mockRetailPartners] } };
         }
 
         // Sub-catalogue (mock returns empty when backend unavailable)
@@ -199,6 +236,20 @@ const createMockApi = () => {
           return { data: { created: 0, failed: 0, errors: [] } };
         }
 
+        // Retail partner create
+        if (path === apiEndpoints.retailPartners.create) {
+          const partner = {
+            id: 'mock-partner-' + Date.now(),
+            backgroundColor: '#ffffff',
+            logoFit: 'contain',
+            isActive: true,
+            ...data,
+            displayOrder: data.displayOrder ?? mockRetailPartners.length,
+          };
+          mockRetailPartners.push(partner);
+          return { data: partner };
+        }
+
         // Translations
         if (path === apiEndpoints.translations.create) {
           return mockApi.createTranslation(data);
@@ -262,6 +313,18 @@ const createMockApi = () => {
             return { data: mockCarouselSlides[idx] };
           }
         }
+
+        // Retail partners reorder
+        if (path === apiEndpoints.retailPartners.reorder) {
+          const orderedIds = data?.orderedIds ?? [];
+          mockRetailPartners = orderedIds
+            .map((id, index) => {
+              const partner = mockRetailPartners.find((p) => p.id === id);
+              return partner ? { ...partner, displayOrder: index } : null;
+            })
+            .filter(Boolean);
+          return { data: { data: [...mockRetailPartners] } };
+        }
       } catch (error) {
         return Promise.reject(error);
       }
@@ -283,6 +346,14 @@ const createMockApi = () => {
         if (path.startsWith('/sub-catalogue/')) {
           const id = path.replace('/sub-catalogue/', '');
           return { data: { id, ...data } };
+        }
+        if (path.startsWith('/retail-partners/')) {
+          const id = path.replace('/retail-partners/', '');
+          const idx = mockRetailPartners.findIndex((p) => p.id === id);
+          if (idx >= 0) {
+            mockRetailPartners[idx] = { ...mockRetailPartners[idx], ...data };
+            return { data: mockRetailPartners[idx] };
+          }
         }
       } catch (error) {
         return Promise.reject(error);
@@ -330,6 +401,12 @@ const createMockApi = () => {
 
         if (path.startsWith('/sub-catalogue/')) {
           return { data: { message: 'Sub catalogue item deleted' } };
+        }
+
+        if (path.startsWith('/retail-partners/')) {
+          const id = path.replace('/retail-partners/', '');
+          mockRetailPartners = mockRetailPartners.filter((p) => p.id !== id);
+          return { data: { message: 'Retail partner deleted' } };
         }
       } catch (error) {
         return Promise.reject(error);
